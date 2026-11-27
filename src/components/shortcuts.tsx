@@ -56,15 +56,6 @@ export function Shortcuts() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setHelpOpen((open) => !open)}
-        className="fixed bottom-4 right-4 z-40 rounded-full border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-xs text-neutral-400 hover:text-neutral-200"
-        title="快捷键"
-      >
-        {state.pending ? 'g …' : '?'}
-      </button>
-
       {helpOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6">
           <div className="w-full max-w-sm rounded-lg border border-neutral-700 bg-neutral-950 p-4">

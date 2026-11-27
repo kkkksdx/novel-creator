@@ -66,6 +66,25 @@ export function sumCostSince(
   return { costMicros, calls };
 }
 
+/** 全项目范围的今日花费，供首页挂件使用 */
+export function sumCostSinceAll(db: AppDb, since: Date): { costMicros: number; calls: number } {
+  const rows = db
+    .select({ costMicros: runTraces.costMicros, createdAt: runTraces.createdAt })
+    .from(runTraces)
+    .all();
+
+  const threshold = since.getTime();
+  let costMicros = 0;
+  let calls = 0;
+  for (const row of rows) {
+    if (new Date(row.createdAt).getTime() >= threshold) {
+      costMicros += row.costMicros;
+      calls += 1;
+    }
+  }
+  return { costMicros, calls };
+}
+
 export interface RoleBreakdown {
   role: string;
   calls: number;
