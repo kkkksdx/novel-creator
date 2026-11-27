@@ -6,7 +6,9 @@ import { listBibleEntities } from '@/server/db/repositories/bible';
 import { buildOutlineContext } from '@/server/outline/context';
 import { generationBlocked } from '@/server/outline/lock';
 import { recordChange } from '@/server/revisions/record';
-import { loadAiConfig } from '@/server/ai/config';
+import { loadAiConfig, computeCostMicros } from '@/server/ai/config';
+import { estimateTokens } from '@/server/ai/budget';
+import { appendTrace } from '@/server/db/repositories/traces';
 import { prompts } from '@/server/ai/prompts';
 import { streamChat } from '@/server/ai/stream';
 
@@ -79,6 +81,7 @@ export async function POST(request: Request): Promise<Response> {
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       let text = '';
+      const startedAt = Date.now();
       try {
         for await (const delta of streamChat(config, { messages, signal: request.signal })) {
           text += delta;
@@ -110,6 +113,23 @@ export async function POST(request: Request): Promise<Response> {
           before: beforePayload,
           after: { ...beforePayload, manuscript: { words } },
           note: '生成正文',
+        });
+
+        // 流式响应拿不到官方 usage，按字数估算并留痕，避免成本完全不可见
+        const tokensIn = messages.reduce((sum, message) => sum + estimateTokens(message.content), 0);
+        const tokensOut = estimateTokens(text);
+        appendTrace(db, {
+          projectId,
+          role: 'writer',
+          model: config.chatModel,
+          inputHash: chapterId,
+          inputSnapshot: null,
+          tokensIn,
+          tokensOut,
+          costMicros: computeCostMicros(tokensIn, tokensOut, config),
+          durationMs: Date.now() - startedAt,
+          ok: true,
+          error: null,
         });
 
         send(controller, { done: true, words });

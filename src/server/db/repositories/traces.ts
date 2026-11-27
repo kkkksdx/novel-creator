@@ -41,3 +41,59 @@ export function sumCostMicros(db: AppDb, projectId: string): number {
     .get();
   return Number(row?.total ?? 0);
 }
+
+export interface RoleBreakdown {
+  role: string;
+  calls: number;
+  costMicros: number;
+  tokensIn: number;
+  tokensOut: number;
+}
+
+export interface TraceSummary {
+  calls: number;
+  failures: number;
+  costMicros: number;
+  tokensIn: number;
+  tokensOut: number;
+  byRole: RoleBreakdown[];
+}
+
+export function summarizeTraces(db: AppDb, projectId: string): TraceSummary {
+  const rows = db.select().from(runTraces).where(eq(runTraces.projectId, projectId)).all();
+
+  const byRole = new Map<string, RoleBreakdown>();
+  let costMicros = 0;
+  let tokensIn = 0;
+  let tokensOut = 0;
+  let failures = 0;
+
+  for (const row of rows) {
+    costMicros += row.costMicros;
+    tokensIn += row.tokensIn;
+    tokensOut += row.tokensOut;
+    if (!row.ok) failures += 1;
+
+    const current = byRole.get(row.role) ?? {
+      role: row.role,
+      calls: 0,
+      costMicros: 0,
+      tokensIn: 0,
+      tokensOut: 0,
+    };
+    current.calls += 1;
+    current.costMicros += row.costMicros;
+    current.tokensIn += row.tokensIn;
+    current.tokensOut += row.tokensOut;
+    byRole.set(row.role, current);
+  }
+
+  return {
+    calls: rows.length,
+    failures,
+    costMicros,
+    tokensIn,
+    tokensOut,
+    byRole: [...byRole.values()].sort((a, b) => b.costMicros - a.costMicros),
+  };
+}

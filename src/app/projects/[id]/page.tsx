@@ -12,6 +12,7 @@ const sections = [
   { key: 'bible', label: '故事圣经', hint: '人物、世界观、术语、文风' },
   { key: 'outline', label: '大纲工作台', hint: '种子 → 故事弧 → 章节' },
   { key: 'history', label: '版本历史', hint: '改动记录与回滚' },
+  { key: 'cost', label: '成本面板', hint: '调用量与花费' },
 ] as const;
 
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
@@ -65,7 +66,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         )}
       </section>
 
-      <section className="mt-6 grid grid-cols-3 gap-3">
+      <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {sections.map((s) => (
           <Link
             key={s.key}
