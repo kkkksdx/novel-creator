@@ -5,7 +5,9 @@ import { runRules } from '@/domain/rules';
 import { groupByChapter, sortFindings, summarize } from '@/domain/rules/report';
 import type { RuleFinding } from '@/domain/rules';
 import { buildOutlineContext } from '@/server/outline/context';
-import { createChapterAction, fixChapterAction, saveChapterAction } from './actions';
+import { listBeats, toBeat } from '@/server/db/repositories/beats';
+import type { Beat } from '@/domain/schema';
+import { createChapterAction, fixChapterAction, generateBeatsAction, saveChapterAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,6 +32,14 @@ export default async function OutlinePage({
   if (!context) notFound();
 
   const { project, premise, chapters, chapterNodes, characters, glossary } = context;
+  const beatsByChapter = new Map(
+    chapterNodes.map((node) => [
+      node.id,
+      listBeats(db, node.id)
+        .map(toBeat)
+        .filter((beat): beat is Beat => beat !== null),
+    ]),
+  );
 
   const findings =
     premise && chapters.length
@@ -164,6 +174,51 @@ export default async function OutlinePage({
                       </summary>
 
                       <div className="border-t border-neutral-800 p-3">
+                        {(() => {
+                          const beats = beatsByChapter.get(node.id) ?? [];
+                          return (
+                            <div className="mb-3 rounded border border-neutral-800 p-2">
+                              <div className="flex items-center justify-between">
+                                <span className="text-xs text-neutral-400">场景节拍 {beats.length}</span>
+                                <form action={generateBeatsAction}>
+                                  <input type="hidden" name="projectId" value={project.id} />
+                                  <input type="hidden" name="chapterId" value={node.id} />
+                                  <button
+                                    type="submit"
+                                    className="rounded border border-neutral-700 px-2 py-0.5 text-xs hover:border-neutral-500"
+                                  >
+                                    生成节拍
+                                  </button>
+                                </form>
+                              </div>
+                              {beats.length ? (
+                                <ol className="mt-2 space-y-1.5 text-xs text-neutral-400">
+                                  {beats.map((b, i) => (
+                                    <li key={i}>
+                                      <span
+                                        className={
+                                          b.kind === 'scene' ? 'text-sky-400' : 'text-violet-400'
+                                        }
+                                      >
+                                        {b.kind === 'scene' ? '场景' : '余波'}
+                                      </span>
+                                      <span className="mx-1">·</span>
+                                      {b.goal} → {b.outcome}
+                                      <span className="block text-neutral-600">
+                                        新信息：{b.infoGain}
+                                      </span>
+                                    </li>
+                                  ))}
+                                </ol>
+                              ) : (
+                                <p className="mt-2 text-xs text-neutral-600">
+                                  还没有节拍。点「生成节拍」由模型拆解，或先补全本章目的。
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })()}
+
                         {own.length ? (
                           <div className="mb-3 flex items-start justify-between gap-3">
                             <ul className="space-y-1 text-xs">

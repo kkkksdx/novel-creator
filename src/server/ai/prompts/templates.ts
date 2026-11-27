@@ -178,6 +178,54 @@ export function chapterPrompt(input: ChapterInput): ChatMessage[] {
   ];
 }
 
+/* ------------------------------ 节拍 ------------------------------ */
+
+export interface BeatInput {
+  chapterIndex: number;
+  chapterTitle: string;
+  purpose: string;
+  conflict: string;
+  cost: string;
+  valueShiftFrom: string;
+  valueShiftTo: string;
+}
+
+export function beatPrompt(input: BeatInput): ChatMessage[] {
+  const system = '你是【场景节拍师】。只输出 JSON 数组，不要解释，不要 Markdown 代码块。';
+
+  const user = render(
+    `【本章】
+第 {{chapterIndex}} 章《{{chapterTitle}}》
+目的：{{purpose}}
+冲突：{{conflict}}　代价：{{cost}}
+价值转折：从「{{valueShiftFrom}}」到「{{valueShiftTo}}」
+
+【任务】
+把这一章拆成 2-5 个节拍。
+
+【硬性要求】
+1. kind 只能是 scene（目标—冲突—挫折）或 sequel（反应—困境—决定），两者要交替，不要全是同一种。
+2. goal / conflict / outcome 各写一句话，必须具体，禁止“内心挣扎”这类空转。
+3. 每个节拍都要有 infoGain：读者在这一点获得了什么新信息。
+4. 最后一个节拍必须落到本章的价值转折上。
+5. 输出 JSON 数组，每项字段：kind / goal / conflict / outcome / infoGain。`,
+    {
+      chapterIndex: input.chapterIndex,
+      chapterTitle: input.chapterTitle,
+      purpose: input.purpose,
+      conflict: input.conflict,
+      cost: input.cost,
+      valueShiftFrom: input.valueShiftFrom,
+      valueShiftTo: input.valueShiftTo,
+    },
+  );
+
+  return [
+    { role: 'system', content: system },
+    { role: 'user', content: user },
+  ];
+}
+
 /* ------------------------------ 修复 ------------------------------ */
 
 export interface RepairInput {

@@ -1,9 +1,11 @@
 import {
   arcPrompt,
+  beatPrompt,
   chapterPrompt,
   premisePrompt,
   repairPrompt,
   type ArcInput,
+  type BeatInput,
   type ChapterInput,
   type PremiseInput,
   type RepairInput,
@@ -36,6 +38,11 @@ export const prompts = {
     version: 'chapter/v1',
     build: chapterPrompt,
   } satisfies PromptSpec<ChapterInput>,
+  beat: {
+    id: 'beat',
+    version: 'beat/v1',
+    build: beatPrompt,
+  } satisfies PromptSpec<BeatInput>,
   repair: {
     id: 'repair',
     version: 'repair/v1',
@@ -45,4 +52,4 @@ export const prompts = {
 
 export type PromptId = keyof typeof prompts;
 export { hasUnresolvedPlaceholder, render } from './render';
-export type { ArcInput, ChapterInput, PremiseInput, RepairInput } from './templates';
+export type { ArcInput, BeatInput, ChapterInput, PremiseInput, RepairInput } from './templates';

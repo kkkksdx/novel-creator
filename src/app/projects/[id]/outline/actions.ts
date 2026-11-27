@@ -12,6 +12,8 @@ import {
 import { recordChange } from '@/server/revisions/record';
 import { buildOutlineContext } from '@/server/outline/context';
 import { chapterIssues } from '@/server/ai/roles/outliner';
+import { generateBeats, withChapterIndex } from '@/server/ai/roles/beat';
+import { replaceBeats } from '@/server/db/repositories/beats';
 import { repairChapter } from '@/server/ai/repair';
 import { createGateway } from '@/server/ai/gateway';
 import { createDeepSeekTransport } from '@/server/ai/transport';
@@ -222,4 +224,70 @@ export async function fixChapterAction(formData: FormData): Promise<void> {
 
   const remaining = result.issues.map((issue) => issue.message).join('；') || '模型未给出有效修改';
   redirect(notice(projectId, `模型没能修好：${remaining}`));
+}
+
+/** 生成章节节拍：整章替换，旧的软删 */
+export async function generateBeatsAction(formData: FormData): Promise<void> {
+  const projectId = String(formData.get('projectId') ?? '');
+  const chapterId = String(formData.get('chapterId') ?? '');
+  if (!projectId || !chapterId) redirect('/');
+
+  const db = getDb();
+  const context = buildOutlineContext(db, projectId);
+  if (!context) redirect('/');
+
+  const position = context.chapterNodes.findIndex((node) => node.id === chapterId);
+  const chapter = context.chapters[position];
+  if (!chapter) redirect(notice(projectId, '章节不存在'));
+  if (!chapter.purpose.trim()) redirect(notice(projectId, '这一章还没有目的，先生成章节大纲'));
+
+  const config = loadAiConfig();
+  if (!config.apiKey) redirect(notice(projectId, '未配置 DEEPSEEK_API_KEY，无法生成节拍'));
+
+  const estimate = estimateCostMicros(
+    [{ role: 'user', content: JSON.stringify(chapter) }],
+    1_500,
+    config,
+  );
+
+  try {
+    assertBudget(db, projectId, BUDGET_PER_OUTLINE_MICROS, estimate);
+  } catch (error) {
+    redirect(notice(projectId, error instanceof Error ? error.message : '超出预算'));
+  }
+
+  const gateway = createGateway({
+    config,
+    transport: createDeepSeekTransport(config),
+    db,
+    projectId,
+  });
+
+  let result;
+  try {
+    result = await generateBeats(gateway.complete, chapter);
+  } catch (error) {
+    redirect(notice(projectId, `模型调用失败：${error instanceof Error ? error.message : String(error)}`));
+  }
+
+  if (!result.value) {
+    const why = result.issues.map((issue) => issue.message).join('；') || '模型没有给出可用节拍';
+    redirect(notice(projectId, `节拍生成失败：${why}`));
+  }
+
+  const beats = withChapterIndex(result.value, chapter.index);
+  replaceBeats(db, projectId, chapterId, beats);
+
+  recordChange(db, {
+    projectId,
+    entityType: 'outline.chapter',
+    entityId: chapterId,
+    source: 'agent',
+    before: { beatCount: null },
+    after: { beatCount: beats.length, kinds: beats.map((b) => b.kind) },
+    note: '生成节拍',
+  });
+
+  revalidatePath(basePath(projectId));
+  redirect(notice(projectId, `已生成 ${beats.length} 个节拍`));
 }
