@@ -1,4 +1,4 @@
-﻿import Link from 'next/link';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getDb } from '@/server/db/client';
 import { runRules } from '@/domain/rules';
