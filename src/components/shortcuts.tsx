@@ -1,23 +1,26 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import {
-  SHORTCUT_HELP,
-  destinationPath,
-  handleKey,
-  type ShortcutState,
-} from '@/lib/shortcuts';
+import { SHORTCUT_HELP, destinationPath, handleKey, type ShortcutState } from '@/lib/shortcuts';
 
-export function Shortcuts({ projectId }: { projectId: string }) {
+/** 从 /projects/<id>/... 里取出项目 id；不在项目内返回 null */
+function projectIdFromPath(pathname: string): string | null {
+  const match = /^\/projects\/([^/]+)/.exec(pathname);
+  if (!match || match[1] === 'new') return null;
+  return match[1] ?? null;
+}
+
+export function Shortcuts() {
   const router = useRouter();
+  const pathname = usePathname();
+  const projectId = projectIdFromPath(pathname);
   const [helpOpen, setHelpOpen] = useState(false);
   const [state, setState] = useState<ShortcutState>({ pending: false });
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
-      // 在输入框里打字不触发快捷键
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
 
@@ -33,12 +36,22 @@ export function Shortcuts({ projectId }: { projectId: string }) {
       if (next.command.type === 'help') {
         setHelpOpen((open) => !open);
       } else if (next.command.type === 'navigate') {
-        router.push(destinationPath(projectId, next.command.to));
+        // 项目内页面需要 id；不在项目里时只允许「新建项目」
+        if (next.command.to !== 'new' && !projectId) return;
+        router.push(destinationPath(projectId ?? '', next.command.to));
       }
     }
 
+    function onOpenHelp() {
+      setHelpOpen(true);
+    }
+
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('novel:shortcuts', onOpenHelp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('novel:shortcuts', onOpenHelp);
+    };
   }, [projectId, router, state]);
 
   return (
@@ -46,7 +59,7 @@ export function Shortcuts({ projectId }: { projectId: string }) {
       <button
         type="button"
         onClick={() => setHelpOpen((open) => !open)}
-        className="fixed bottom-4 right-4 rounded-full border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-xs text-neutral-400 hover:text-neutral-200"
+        className="fixed bottom-4 right-4 z-40 rounded-full border border-neutral-700 bg-neutral-900 px-3 py-1.5 text-xs text-neutral-400 hover:text-neutral-200"
         title="快捷键"
       >
         {state.pending ? 'g …' : '?'}

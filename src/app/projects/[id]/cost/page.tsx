@@ -1,9 +1,8 @@
-import Link from 'next/link';
+﻿import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getDb } from '@/server/db/client';
 import { getProject } from '@/server/db/repositories/projects';
 import { listTraces, summarizeTraces } from '@/server/db/repositories/traces';
-import { Shortcuts } from '@/components/shortcuts';
 
 export const dynamic = 'force-dynamic';
 
@@ -111,7 +110,6 @@ export default async function CostPage({ params }: { params: Promise<{ id: strin
         )}
       </section>
 
-      <Shortcuts projectId={project.id} />
     </main>
   );
 }

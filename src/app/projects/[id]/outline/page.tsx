@@ -1,4 +1,4 @@
-import Link from 'next/link';
+﻿import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getDb } from '@/server/db/client';
 import { runRules } from '@/domain/rules';
@@ -13,7 +13,6 @@ import { summarizeLedger } from '@/domain/state';
 import type { Beat } from '@/domain/schema';
 import { DraftPanel } from '@/components/draft-panel';
 import { ActionButton } from '@/components/action-button';
-import { Shortcuts } from '@/components/shortcuts';
 import {
   createChapterAction,
   resolveFindingAction,
@@ -612,7 +611,6 @@ export default async function OutlinePage({
         </section>
       </div>
 
-      <Shortcuts projectId={project.id} />
     </main>
   );
 }
