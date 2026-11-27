@@ -1,7 +1,6 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import type { AppDb } from '../client';
 import { embeddings } from '../schema';
-import { indexChunk, removeChunkIds } from '@/server/retrieval/fts';
 
 export type EmbeddingRow = typeof embeddings.$inferSelect;
 
@@ -14,15 +13,13 @@ export interface ChunkInput {
   model: string;
 }
 
-/** 同一 refType + refId 的旧向量软删后重写，保证不重复也不丢历史 */
-export function replaceChunks(
+export function listChunkIds(
   db: AppDb,
   projectId: string,
   refType: ChunkInput['refType'],
   refId: string,
-  chunks: ChunkInput[],
-): EmbeddingRow[] {
-  const stale = db
+): string[] {
+  return db
     .select({ id: embeddings.id })
     .from(embeddings)
     .where(
@@ -33,8 +30,21 @@ export function replaceChunks(
         isNull(embeddings.deletedAt),
       ),
     )
-    .all();
+    .all()
+    .map((row) => row.id);
+}
 
+/**
+ * 纯存储：只负责写向量，不碰检索层（分层：retrieval → repositories，不能反过来）。
+ * FTS 索引由 retrieval 侧负责同步。
+ */
+export function replaceChunks(
+  db: AppDb,
+  projectId: string,
+  refType: ChunkInput['refType'],
+  refId: string,
+  chunks: ChunkInput[],
+): EmbeddingRow[] {
   db.update(embeddings)
     .set({ deletedAt: new Date() })
     .where(
@@ -47,15 +57,10 @@ export function replaceChunks(
     )
     .run();
 
-  removeChunkIds(
-    db,
-    stale.map((row) => row.id),
-  );
-
   if (chunks.length === 0) return [];
 
-  return chunks.map((chunk) => {
-    const row = db
+  return chunks.map((chunk) =>
+    db
       .insert(embeddings)
       .values({
         projectId,
@@ -63,20 +68,13 @@ export function replaceChunks(
         refId: chunk.refId,
         chunkIndex: chunk.chunkIndex,
         text: chunk.text,
-        vector: Buffer.from(
-          chunk.vector.buffer,
-          chunk.vector.byteOffset,
-          chunk.vector.byteLength,
-        ),
+        vector: Buffer.from(chunk.vector.buffer, chunk.vector.byteOffset, chunk.vector.byteLength),
         dims: chunk.vector.length,
         model: chunk.model,
       })
       .returning()
-      .get();
-
-    indexChunk(db, projectId, row.id, chunk.text);
-    return row;
-  });
+      .get(),
+  );
 }
 
 export function listChunks(

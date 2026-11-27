@@ -10,6 +10,7 @@ import {
   updateBibleEntity,
 } from '@/server/db/repositories/bible';
 import { recordChange } from '@/server/revisions/record';
+import { indexAllChapters } from '@/server/retrieval/indexer';
 
 const KINDS = ['character', 'world', 'glossary', 'style'] as const;
 type Kind = (typeof KINDS)[number];
@@ -116,4 +117,16 @@ export async function deleteEntityAction(formData: FormData): Promise<void> {
 
   revalidatePath(basePath(projectId));
   redirect(basePath(projectId));
+}
+
+/** 重建索引：把已写正文的章节切片入向量库，供影响面分析使用 */
+export async function reindexAction(formData: FormData): Promise<void> {
+  const projectId = String(formData.get('projectId') ?? '');
+  const entityId = String(formData.get('entityId') ?? '');
+  if (!projectId || !entityId) redirect('/');
+
+  const results = await indexAllChapters(getDb(), projectId);
+
+  revalidatePath(`/projects/${projectId}/bible/${entityId}`);
+  redirect(`/projects/${projectId}/bible/${entityId}?reindexed=${results.length}`);
 }

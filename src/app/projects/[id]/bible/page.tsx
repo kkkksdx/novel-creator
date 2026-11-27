@@ -160,6 +160,13 @@ export default async function BiblePage({
                             删除
                           </button>
                         </form>
+
+                        <Link
+                          href={`/projects/${project.id}/bible/${entity.id}`}
+                          className="mt-1 block pl-3 text-xs text-sky-400 hover:text-sky-300"
+                        >
+                          查看影响面
+                        </Link>
                       </details>
                     </li>
                   );

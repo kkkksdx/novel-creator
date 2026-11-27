@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { AppDb } from '@/server/db/client';
 import { createTestDb } from './helpers/db';
 import { createProject } from '@/server/db/repositories/projects';
-import { listChunks, replaceChunks } from '@/server/db/repositories/embeddings';
+import { listChunks } from '@/server/db/repositories/embeddings';
+import { storeChunks } from '@/server/retrieval/indexer';
 import { searchKeyword } from '@/server/retrieval/fts';
 import { fuse, searchProject, semanticRank } from '@/server/retrieval/hybrid';
 
@@ -17,7 +18,7 @@ beforeEach(() => {
 const vec = (...values: number[]) => Float32Array.from(values);
 
 function seed() {
-  replaceChunks(db, projectId, 'chapter', 'c1', [
+  storeChunks(db, projectId, 'chapter', 'c1', [
     {
       refType: 'chapter',
       refId: 'c1',
@@ -35,7 +36,7 @@ function seed() {
       model: 'bge',
     },
   ]);
-  replaceChunks(db, projectId, 'bible', 'b1', [
+  storeChunks(db, projectId, 'bible', 'b1', [
     {
       refType: 'bible',
       refId: 'b1',
@@ -61,7 +62,7 @@ describe('关键词召回', () => {
 
   it('替换后旧关键词不再命中', () => {
     seed();
-    replaceChunks(db, projectId, 'bible', 'b1', [
+    storeChunks(db, projectId, 'bible', 'b1', [
       {
         refType: 'bible',
         refId: 'b1',
