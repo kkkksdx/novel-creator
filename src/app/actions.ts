@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { getDb } from '@/server/db/client';
 import { createProject } from '@/server/db/repositories/projects';
 import { createOutlineNode } from '@/server/db/repositories/outline';
-import { appendRevision } from '@/server/db/repositories/revisions';
+import { recordChange } from '@/server/revisions/record';
 
 const SeedForm = z.object({
   title: z.string().trim().min(1, '书名不能为空').max(60, '书名太长'),
@@ -63,12 +63,13 @@ export async function createProjectAction(
     },
   });
 
-  appendRevision(db, {
+  recordChange(db, {
     projectId: project.id,
     entityType: 'project',
     entityId: project.id,
     source: 'human',
-    diff: { created: project.title },
+    before: null,
+    after: { title: project.title, profile: project.profile, genre: project.genre },
   });
 
   revalidatePath('/');

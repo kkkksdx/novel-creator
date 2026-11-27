@@ -5,10 +5,11 @@ import { revalidatePath } from 'next/cache';
 import { getDb } from '@/server/db/client';
 import {
   createBibleEntity,
+  getBibleEntity,
   softDeleteBibleEntity,
   updateBibleEntity,
 } from '@/server/db/repositories/bible';
-import { appendRevision } from '@/server/db/repositories/revisions';
+import { recordChange } from '@/server/revisions/record';
 
 const KINDS = ['character', 'world', 'glossary', 'style'] as const;
 type Kind = (typeof KINDS)[number];
@@ -47,13 +48,16 @@ export async function createEntityAction(formData: FormData): Promise<void> {
   if (!name) redirect(fail(projectId, '名称不能为空'));
 
   const db = getDb();
-  const entity = createBibleEntity(db, { projectId, kind, name, payload: readPayload(kind, formData) });
-  appendRevision(db, {
+  const payload = readPayload(kind, formData);
+  const entity = createBibleEntity(db, { projectId, kind, name, payload });
+
+  recordChange(db, {
     projectId,
     entityType: `bible.${kind}`,
     entityId: entity.id,
     source: 'human',
-    diff: { created: name },
+    before: null,
+    after: { name, payload },
   });
 
   revalidatePath(basePath(projectId));
@@ -69,7 +73,22 @@ export async function updateEntityAction(formData: FormData): Promise<void> {
   if (!projectId || !id || !kind) redirect('/');
   if (!name) redirect(fail(projectId, '名称不能为空'));
 
-  updateBibleEntity(getDb(), id, { name, payload: readPayload(kind, formData) });
+  const db = getDb();
+  const existing = getBibleEntity(db, id);
+  if (!existing) redirect(fail(projectId, '条目不存在'));
+
+  const payload = readPayload(kind, formData);
+  updateBibleEntity(db, id, { name, payload });
+
+  recordChange(db, {
+    projectId,
+    entityType: `bible.${kind}`,
+    entityId: id,
+    source: 'human',
+    before: { name: existing.name, payload: existing.payload },
+    after: { name, payload },
+  });
+
   revalidatePath(basePath(projectId));
   redirect(basePath(projectId));
 }
@@ -79,7 +98,22 @@ export async function deleteEntityAction(formData: FormData): Promise<void> {
   const id = String(formData.get('id') ?? '');
   if (!projectId || !id) redirect('/');
 
-  softDeleteBibleEntity(getDb(), id);
+  const db = getDb();
+  const existing = getBibleEntity(db, id);
+  softDeleteBibleEntity(db, id);
+
+  if (existing) {
+    recordChange(db, {
+      projectId,
+      entityType: `bible.${existing.kind}`,
+      entityId: id,
+      source: 'human',
+      before: { name: existing.name, payload: existing.payload },
+      after: null,
+      note: '删除',
+    });
+  }
+
   revalidatePath(basePath(projectId));
   redirect(basePath(projectId));
 }

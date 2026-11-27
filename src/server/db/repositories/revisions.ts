@@ -29,3 +29,17 @@ export function listRevisions(
     .orderBy(desc(revisions.createdAt))
     .all();
 }
+
+export function listProjectRevisions(db: AppDb, projectId: string, limit = 100): Revision[] {
+  return db
+    .select()
+    .from(revisions)
+    .where(eq(revisions.projectId, projectId))
+    .orderBy(desc(revisions.createdAt))
+    .limit(limit)
+    .all();
+}
+
+export function getRevision(db: AppDb, id: string): Revision | undefined {
+  return db.select().from(revisions).where(eq(revisions.id, id)).get();
+}

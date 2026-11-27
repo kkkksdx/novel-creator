@@ -3,8 +3,13 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { getDb } from '@/server/db/client';
-import { createOutlineNode, listOutlineNodes, updateOutlineNode } from '@/server/db/repositories/outline';
-import { appendRevision } from '@/server/db/repositories/revisions';
+import {
+  createOutlineNode,
+  getOutlineNode,
+  listOutlineNodes,
+  updateOutlineNode,
+} from '@/server/db/repositories/outline';
+import { recordChange } from '@/server/revisions/record';
 
 const basePath = (projectId: string) => `/projects/${projectId}/outline`;
 const fail = (projectId: string, message: string) =>
@@ -47,12 +52,13 @@ export async function createChapterAction(formData: FormData): Promise<void> {
     },
   });
 
-  appendRevision(db, {
+  recordChange(db, {
     projectId,
     entityType: 'outline.chapter',
     entityId: node.id,
     source: 'human',
-    diff: { created: nextIndex },
+    before: null,
+    after: node.payload,
   });
 
   revalidatePath(basePath(projectId));
@@ -100,13 +106,15 @@ export async function saveChapterAction(formData: FormData): Promise<void> {
   }
 
   const db = getDb();
+  const existing = getOutlineNode(db, id);
   updateOutlineNode(db, id, { payload });
-  appendRevision(db, {
+  recordChange(db, {
     projectId,
     entityType: 'outline.chapter',
     entityId: id,
     source: 'human',
-    diff: { index, fields: Object.keys(payload) },
+    before: existing?.payload ?? null,
+    after: payload,
   });
 
   revalidatePath(basePath(projectId));
