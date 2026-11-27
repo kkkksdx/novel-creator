@@ -1,6 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import type { AppDb } from '../client';
 import { embeddings } from '../schema';
+import { indexChunk, removeChunkIds } from '@/server/retrieval/fts';
 
 export type EmbeddingRow = typeof embeddings.$inferSelect;
 
@@ -21,6 +22,19 @@ export function replaceChunks(
   refId: string,
   chunks: ChunkInput[],
 ): EmbeddingRow[] {
+  const stale = db
+    .select({ id: embeddings.id })
+    .from(embeddings)
+    .where(
+      and(
+        eq(embeddings.projectId, projectId),
+        eq(embeddings.refType, refType),
+        eq(embeddings.refId, refId),
+        isNull(embeddings.deletedAt),
+      ),
+    )
+    .all();
+
   db.update(embeddings)
     .set({ deletedAt: new Date() })
     .where(
@@ -33,10 +47,15 @@ export function replaceChunks(
     )
     .run();
 
+  removeChunkIds(
+    db,
+    stale.map((row) => row.id),
+  );
+
   if (chunks.length === 0) return [];
 
-  return chunks.map((chunk) =>
-    db
+  return chunks.map((chunk) => {
+    const row = db
       .insert(embeddings)
       .values({
         projectId,
@@ -53,8 +72,11 @@ export function replaceChunks(
         model: chunk.model,
       })
       .returning()
-      .get(),
-  );
+      .get();
+
+    indexChunk(db, projectId, row.id, chunk.text);
+    return row;
+  });
 }
 
 export function listChunks(
