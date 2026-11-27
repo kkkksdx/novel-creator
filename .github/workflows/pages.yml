@@ -1,0 +1,50 @@
+name: Pages
+
+# 把 public/intro.html 发成一张公开的介绍页。
+# 首次使用需要在仓库 Settings → Pages → Source 里选「GitHub Actions」。
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'public/intro.html'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/configure-pages@v5
+        with:
+          # 首次运行自动把 Pages 的 source 切成 GitHub Actions；
+          # 如果这一步被仓库策略拦住，手工去 Settings → Pages 选一次即可。
+          enablement: true
+
+      # Pages 的根路径必须叫 index.html，这里拷一份过去，
+      # 保证 public/intro.html 是唯一的事实来源。
+      - name: 准备站点目录
+        run: |
+          mkdir -p dist
+          cp public/intro.html dist/index.html
+          touch dist/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

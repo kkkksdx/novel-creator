@@ -14,12 +14,22 @@ export default function HomePage() {
           <h1 className="text-xl font-semibold">Novel Creator</h1>
           <p className="mt-1 text-sm text-neutral-500">结构化的故事圣经与大纲，Agent 执行，作者决定。</p>
         </div>
-        <Link
-          href="/projects/new"
-          className="rounded-md bg-neutral-100 px-3 py-1.5 text-sm font-medium text-neutral-900 hover:bg-white"
-        >
-          新建项目
-        </Link>
+        <div className="flex items-center gap-4">
+          <a
+            href="/intro.html"
+            target="_blank"
+            rel="noreferrer"
+            className="text-xs text-neutral-500 hover:text-neutral-300"
+          >
+            介绍页 ↗
+          </a>
+          <Link
+            href="/projects/new"
+            className="rounded-md bg-neutral-100 px-3 py-1.5 text-sm font-medium text-neutral-900 hover:bg-white"
+          >
+            新建项目
+          </Link>
+        </div>
       </header>
 
       <section className="mt-8">

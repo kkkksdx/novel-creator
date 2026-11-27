@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Novel Creator — 结构化的故事圣经与大纲，Agent 执行，作者决定</title>
+    <meta
+      name="description"
+      content="Novel Creator 是一个本地运行的写小说辅助工具：先把故事圣经与大纲钉死，再让 Agent 分步执行，作者随时能改、能退回、能看见每一步花了多少钱。"
+    />
+    <style>
+      :root {
+        --bg: #0a0a0a;
+        --panel: #111111;
+        --line: #262626;
+        --text: #e5e5e5;
+        --muted: #a3a3a3;
+        --dim: #737373;
+        --sky: #38bdf8;
+        --violet: #a78bfa;
+        --amber: #fbbf24;
+        --emerald: #34d399;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+      }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          'Microsoft YaHei',
+          'PingFang SC',
+          sans-serif;
+        line-height: 1.7;
+        -webkit-font-smoothing: antialiased;
+      }
+      a {
+        color: var(--sky);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      .wrap {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+      .mono {
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      }
+      .eyebrow {
+        display: inline-block;
+        font-size: 12px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--violet);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 3px 10px;
+      }
+      header.hero {
+        padding: 96px 0 64px;
+        border-bottom: 1px solid var(--line);
+      }
+      h1 {
+        font-size: clamp(36px, 6vw, 56px);
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        margin: 20px 0 0;
+      }
+      .lead {
+        margin: 20px 0 0;
+        font-size: clamp(16px, 2.2vw, 19px);
+        color: var(--muted);
+        max-width: 620px;
+      }
+      .cta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 32px;
+        align-items: center;
+      }
+      .btn {
+        display: inline-block;
+        padding: 9px 16px;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 500;
+        border: 1px solid var(--line);
+        color: var(--text);
+        background: var(--panel);
+      }
+      .btn:hover {
+        text-decoration: none;
+        border-color: #404040;
+      }
+      .btn.primary {
+        background: var(--text);
+        color: #0a0a0a;
+        border-color: var(--text);
+      }
+      .btn.primary:hover {
+        background: #fff;
+      }
+      .note {
+        font-size: 13px;
+        color: var(--dim);
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1px;
+        margin-top: 56px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+        background: var(--line);
+      }
+      .stat {
+        background: var(--panel);
+        padding: 20px;
+      }
+      .stat b {
+        display: block;
+        font-size: 26px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      .stat span {
+        font-size: 12px;
+        color: var(--dim);
+      }
+      section {
+        padding: 72px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      h2 {
+        font-size: 13px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--dim);
+        margin: 0 0 28px;
+        font-weight: 500;
+      }
+      h3 {
+        font-size: 17px;
+        margin: 0 0 8px;
+        font-weight: 600;
+      }
+      p {
+        margin: 0 0 12px;
+      }
+      .grid3 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 16px;
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 20px;
+        background: var(--panel);
+      }
+      .card p {
+        color: var(--muted);
+        font-size: 14px;
+        margin: 0;
+      }
+      .flow {
+        display: grid;
+        gap: 10px;
+      }
+      .step {
+        display: grid;
+        grid-template-columns: 28px 1fr auto;
+        gap: 14px;
+        align-items: baseline;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 12px 16px;
+        background: var(--panel);
+      }
+      .step .n {
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .step .t {
+        font-size: 15px;
+      }
+      .step .o {
+        font-size: 12px;
+        color: var(--dim);
+        text-align: right;
+      }
+      .step .t b {
+        font-weight: 600;
+      }
+      .step .t small {
+        display: block;
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 400;
+      }
+      .power {
+        border-left: 2px solid var(--sky);
+        padding-left: 14px;
+        margin: 0 0 18px;
+      }
+      .power b {
+        display: block;
+        font-size: 15px;
+      }
+      .power span {
+        color: var(--muted);
+        font-size: 14px;
+      }
+      ul.plain {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: grid;
+        gap: 8px;
+      }
+      ul.plain li {
+        font-size: 14px;
+        color: var(--muted);
+        padding-left: 16px;
+        position: relative;
+      }
+      ul.plain li::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0.75em;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: var(--emerald);
+      }
+      .tech {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1px;
+        background: var(--line);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .tech div {
+        background: var(--panel);
+        padding: 14px 16px;
+        font-size: 13px;
+      }
+      .tech b {
+        display: block;
+        color: var(--dim);
+        font-size: 11px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        margin-bottom: 4px;
+        font-weight: 500;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-size: 12.5px;
+        background: #1a1a1a;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        padding: 1px 5px;
+        color: #d4d4d4;
+      }
+      footer {
+        padding: 56px 0 80px;
+        font-size: 13px;
+        color: var(--dim);
+      }
+      footer .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px;
+        justify-content: space-between;
+      }
+      @media (max-width: 640px) {
+        header.hero {
+          padding: 64px 0 48px;
+        }
+        .stats {
+          grid-template-columns: 1fr;
+        }
+        .step {
+          grid-template-columns: 24px 1fr;
+        }
+        .step .o {
+          grid-column: 2;
+          text-align: left;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="hero">
+      <div class="wrap">
+        <span class="eyebrow">本地运行 · 作者主导</span>
+        <h1>Novel Creator</h1>
+        <p class="lead">
+          一个写小说的辅助工具。它不替你写完整本，而是先把故事圣经和大纲钉死，再让 Agent 一步一步执行——
+          每一步你都能改、能退回、能看见花了多少钱。
+        </p>
+        <div class="cta">
+          <a class="btn primary" href="https://github.com/kkkksdx/novel-creator">GitHub 仓库</a>
+          <a class="btn" href="#workflow">它是怎么工作的</a>
+          <span class="note">数据在你自己的机器上，不经过第三方服务器</span>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><b>199</b><span>测试用例 · 28 个文件全绿</span></div>
+          <div class="stat"><b>15</b><span>条一致性与结构校验规则</span></div>
+          <div class="stat"><b>5</b><span>个 Agent 角色，可单独中止</span></div>
+        </div>
+      </div>
+    </header>
+
+    <section>
+      <div class="wrap">
+        <h2>为什么做这个</h2>
+        <div class="grid3">
+          <div class="card">
+            <h3>长篇最怕前后不一致</h3>
+            <p>
+              写到第二十章，读者记得第四章那把刀，你已经忘了。所以先有故事圣经、状态账本和伏笔闭环，
+              再动笔。
+            </p>
+          </div>
+          <div class="card">
+            <h3>「一键生成全书」没有用</h3>
+            <p>
+              一次吐十万字，改不动也救不回来。这里拆成五步，每步落库、可回滚，改一步不用重来一遍。
+            </p>
+          </div>
+          <div class="card">
+            <h3>成本必须看得见</h3>
+            <p>
+              每次模型调用都记账，按角色拆开看。日预算到线就停，不会一夜之间刷掉一笔钱。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="workflow">
+      <div class="wrap">
+        <h2>工作流</h2>
+        <div class="flow">
+          <div class="step">
+            <span class="n mono">01</span>
+            <span class="t"><b>一句话想法</b><small>题材模板打底，先定要写什么东西</small></span>
+            <span class="o">项目 · 题材</span>
+          </div>
+          <div class="step">
+            <span class="n mono">02</span>
+            <span class="t"><b>三个种子候选</b><small>同一想法给出三种走法，选一个或混合</small></span>
+            <span class="o">前提 · 主题 · 主角欲望</span>
+          </div>
+          <div class="step">
+            <span class="n mono">03</span>
+            <span class="t"><b>故事弧与章节大纲</b><small>每章有目的、冲突、代价、价值转向、钩子</small></span>
+            <span class="o">弧 → 章 → 树形大纲</span>
+          </div>
+          <div class="step">
+            <span class="n mono">04</span>
+            <span class="t"><b>场景节拍</b><small>把一章拆成「场景 / 余波」交替的节拍，每拍有新信息</small></span>
+            <span class="o">节拍表</span>
+          </div>
+          <div class="step">
+            <span class="n mono">05</span>
+            <span class="t"><b>流式写正文</b><small>边写边显示，能随时中断；写完立即可以自己动手改字</small></span>
+            <span class="o">正文 · 版本历史</span>
+          </div>
+          <div class="step">
+            <span class="n mono">06</span>
+            <span class="t"><b>审校与状态回写</b><small>编辑挑问题并附原文引用；连续性 Agent 把既成事实写进账本</small></span>
+            <span class="o">审校意见 · 状态账本</span>
+          </div>
+        </div>
+        <p class="note" style="margin-top: 16px">
+          每一格的产物都存进 SQLite，前后带快照。不满意就回滚到任意一次修改之前。
+        </p>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>作者手里握着什么</h2>
+        <div class="grid3">
+          <div>
+            <div class="power"><b>改字</b><span>生成的正文可以逐字改，改完写回本章，并标记「已手改」。</span></div>
+            <div class="power"><b>覆盖保护</b><span>手改过的章节点「重新生成」会先问你，不会悄悄盖掉你的稿子。</span></div>
+          </div>
+          <div>
+            <div class="power"><b>锁定</b><span>满意的章节上锁，之后任何生成操作都绕不过去。</span></div>
+            <div class="power"><b>回滚</b><span>每次修改都留前后快照，可以退回任意一版，历史只增不减。</span></div>
+          </div>
+          <div>
+            <div class="power"><b>影响面</b><span>改一个设定，先看哪些已写章节受影响，再决定要不要改。</span></div>
+            <div class="power"><b>中断</b><span>所有 AI 操作都能中止，中止就真的不写了，不悄悄继续烧钱。</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>它怎么记住你的故事</h2>
+        <ul class="plain">
+          <li>故事圣经：人物、世界观、术语、文风，四类条目带结构字段</li>
+          <li>状态账本：谁在哪一章知道了什么、失去了什么，写成既成事实</li>
+          <li>伏笔账本：埋在第几章、计划在第几章回收，没回收就会报错</li>
+          <li>混合检索：关键词（FTS5 trigram）与语义（本地向量）两路召回后融合</li>
+          <li>15 条校验：从「章节必须有价值转向」到「伏笔必须闭环」，写作时实时报</li>
+        </ul>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>技术底座</h2>
+        <div class="tech">
+          <div><b>应用</b>Next.js 16 App Router · React 19</div>
+          <div><b>数据</b>SQLite + Drizzle ORM，迁移只增不改</div>
+          <div><b>检索</b>FTS5 trigram + 本地 embedding，RRF 融合</div>
+          <div><b>模型</b>DeepSeek，原生 fetch，流式 SSE</div>
+          <div><b>校验</b>Zod 定义章节/节拍/伏笔结构</div>
+          <div><b>测试</b>Vitest，199 个用例，内存库跑真实迁移</div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>现在到哪一步</h2>
+        <div class="grid3">
+          <div class="card">
+            <h3>已完成</h3>
+            <p>
+              M0 骨架、M1 大纲、M2 写作、M3 一致性、M4 打磨全部收口；真机联调通过，
+              一章（节拍 + 约 2700 字正文 + 审校）成本约 0.05 元。
+            </p>
+          </div>
+          <div class="card">
+            <h3>还在补</h3>
+            <p>
+              大纲页的删除与拖动排序、伏笔录入界面、批量生成入口、正文导出 Word。
+              都记在需求池里，有验收标准才动手。
+            </p>
+          </div>
+          <div class="card">
+            <h3>刻意不做</h3>
+            <p>
+              多用户协作、出版排版、移动端、一键生成全书、云端 embedding 接口。
+              个人写作工具不该背这些。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div class="wrap row">
+        <span>
+          本地跑起来：<code>pnpm install</code> → <code>pnpm dev</code> → 打开 <code>localhost:3000</code>
+        </span>
+        <span>
+          <a href="https://github.com/kkkksdx/novel-creator">仓库</a>
+          ·
+          <a href="https://github.com/kkkksdx/novel-creator/tree/main/docs">设计文档</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>
