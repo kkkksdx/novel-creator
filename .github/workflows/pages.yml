@@ -1,7 +1,8 @@
 name: Pages
 
 # 把 public/intro.html 发成一张公开的介绍页。
-# 首次使用需要在仓库 Settings → Pages → Source 里选「GitHub Actions」。
+# 前置条件（一次性）：仓库 Settings → Pages → Source 选「GitHub Actions」。
+# 这一步没有做的话，deploy-pages 会直接报错，不是 workflow 写错了。
 on:
   push:
     branches: [main]
@@ -28,11 +29,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 不传 enablement：用 GITHUB_TOKEN 去改仓库的 Pages 设置通常没有权限，
+      # 与其让它在这一步失败，不如按前置条件手工点一次。
       - uses: actions/configure-pages@v5
-        with:
-          # 首次运行自动把 Pages 的 source 切成 GitHub Actions；
-          # 如果这一步被仓库策略拦住，手工去 Settings → Pages 选一次即可。
-          enablement: true
 
       # Pages 的根路径必须叫 index.html，这里拷一份过去，
       # 保证 public/intro.html 是唯一的事实来源。
