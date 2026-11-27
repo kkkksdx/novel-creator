@@ -1,4 +1,11 @@
-import { index, integer, sqliteTable, text, type AnySQLiteColumn } from 'drizzle-orm/sqlite-core';
+import {
+  blob,
+  index,
+  integer,
+  sqliteTable,
+  text,
+  type AnySQLiteColumn,
+} from 'drizzle-orm/sqlite-core';
 
 /** 可变实体共用的审计列（DAT-01 / DAT-03） */
 const audited = {
@@ -100,6 +107,31 @@ export const foreshadows = sqliteTable(
     ...audited,
   },
   (t) => [index('foreshadows_project_idx').on(t.projectId, t.status)],
+);
+
+/** 语义检索用的文本块向量；BLOB 存 Float32，进程内算余弦 */
+export const embeddings = sqliteTable(
+  'embeddings',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id),
+    refType: text('ref_type', { enum: ['chapter', 'bible', 'draft'] }).notNull(),
+    refId: text('ref_id').notNull(),
+    chunkIndex: integer('chunk_index').notNull().default(0),
+    text: text('text').notNull(),
+    vector: blob('vector').notNull(),
+    dims: integer('dims').notNull(),
+    model: text('model').notNull(),
+    ...audited,
+  },
+  (t) => [
+    index('embeddings_project_ref_idx').on(t.projectId, t.refType, t.refId),
+    index('embeddings_project_model_idx').on(t.projectId, t.model),
+  ],
 );
 
 /** 每章结束后的世界状态：谁在哪、知道什么、拿着什么、关系变了什么 */
