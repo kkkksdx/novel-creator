@@ -291,6 +291,48 @@ POV：{{pov}}　时间：{{time}}　地点：{{place}}
   ];
 }
 
+/* ------------------------------ 审校 ------------------------------ */
+
+export interface CriticInput {
+  chapterIndex: number;
+  draftText: string;
+  styleSample: string;
+}
+
+export function criticPrompt(input: CriticInput): ChatMessage[] {
+  const system = '你是【编辑】。只输出 JSON 数组，不要解释，不要 Markdown 代码块。';
+
+  const user = render(
+    `【正文】第 {{chapterIndex}} 章
+{{draftText}}
+
+【文风样张】
+{{styleSample}}
+
+【任务】
+以编辑身份审这一章，指出真问题。
+
+【硬性要求】
+1. 最多 8 条；没有问题就输出空数组 []。宁缺毋滥。
+2. 每条必须引用原文片段 quote，**逐字摘录，不要改写、不要概括**。
+3. category 只能是：节奏 / 逻辑 / 文风 / 毒点 / 连续性。
+4. issue 说清“哪里不对”，suggestion 说清“怎么改”，都要具体。
+5. 不要提“可以更精彩”“建议加强冲突”这类空话。
+6. 输出 JSON 数组，每项字段：category / severity / quote / issue / suggestion。
+   severity 取 error（必须改）/ warn（该改）/ info（可选）。`,
+    {
+      chapterIndex: input.chapterIndex,
+      draftText: input.draftText,
+      styleSample: input.styleSample || '（未设置文风样张）',
+    },
+  );
+
+  return [
+    { role: 'system', content: system },
+    { role: 'user', content: user },
+  ];
+}
+
 /* ------------------------------ 修复 ------------------------------ */
 
 export interface RepairInput {

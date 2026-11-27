@@ -6,9 +6,10 @@ import { groupByChapter, sortFindings, summarize } from '@/domain/rules/report';
 import type { RuleFinding } from '@/domain/rules';
 import { buildOutlineContext } from '@/server/outline/context';
 import { listBeats, toBeat } from '@/server/db/repositories/beats';
+import { listReviewFindings } from '@/server/db/repositories/review-findings';
 import type { Beat } from '@/domain/schema';
 import { DraftPanel } from '@/components/draft-panel';
-import { createChapterAction, fixChapterAction, generateBeatsAction, saveChapterAction } from './actions';
+import { createChapterAction, fixChapterAction, generateBeatsAction, resolveFindingAction, reviewChapterAction, saveChapterAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,6 +41,9 @@ export default async function OutlinePage({
         .map(toBeat)
         .filter((beat): beat is Beat => beat !== null),
     ]),
+  );
+  const reviewByChapter = new Map(
+    chapterNodes.map((node) => [node.id, listReviewFindings(db, node.id)]),
   );
 
   const findings =
@@ -230,6 +234,85 @@ export default async function OutlinePage({
                               chapterId={node.id}
                               initialText={draftText}
                             />
+                          );
+                        })()}
+
+                        {(() => {
+                          const findings = reviewByChapter.get(node.id) ?? [];
+                          const open = findings.filter((f) => f.status === 'open');
+                          return (
+                            <div className="mb-3 rounded border border-neutral-800 p-2">
+                              <div className="flex items-center justify-between">
+                                <span className="text-xs text-neutral-400">
+                                  审校意见 {open.length} 待处理 / {findings.length} 条
+                                </span>
+                                <form action={reviewChapterAction}>
+                                  <input type="hidden" name="projectId" value={project.id} />
+                                  <input type="hidden" name="chapterId" value={node.id} />
+                                  <button
+                                    type="submit"
+                                    className="rounded border border-neutral-700 px-2 py-0.5 text-xs hover:border-neutral-500"
+                                  >
+                                    {findings.length ? '重新审校' : '生成审校'}
+                                  </button>
+                                </form>
+                              </div>
+
+                              {findings.length ? (
+                                <ul className="mt-2 space-y-2 text-xs">
+                                  {findings.map((finding) => (
+                                    <li
+                                      key={finding.id}
+                                      className={finding.status === 'open' ? '' : 'opacity-40'}
+                                    >
+                                      <div className="flex items-start gap-2">
+                                        <span
+                                          className={
+                                            finding.severity === 'error'
+                                              ? 'text-red-400'
+                                              : finding.severity === 'warn'
+                                                ? 'text-amber-400'
+                                                : 'text-neutral-500'
+                                          }
+                                        >
+                                          [{finding.category}]
+                                        </span>
+                                        <span className="flex-1 text-neutral-300">{finding.issue}</span>
+                                        {finding.status === 'open' ? (
+                                          <form action={resolveFindingAction} className="shrink-0">
+                                            <input type="hidden" name="projectId" value={project.id} />
+                                            <input type="hidden" name="findingId" value={finding.id} />
+                                            <input type="hidden" name="status" value="ignored" />
+                                            <button
+                                              type="submit"
+                                              className="text-neutral-600 hover:text-neutral-400"
+                                            >
+                                              忽略
+                                            </button>
+                                          </form>
+                                        ) : (
+                                          <span className="shrink-0 text-neutral-600">
+                                            {finding.status === 'ignored' ? '已忽略' : '已修'}
+                                          </span>
+                                        )}
+                                      </div>
+                                      {finding.quote ? (
+                                        <p className="mt-1 border-l-2 border-neutral-800 pl-2 text-neutral-500">
+                                          「{finding.quote}」
+                                        </p>
+                                      ) : null}
+                                      {finding.suggestion ? (
+                                        <p className="mt-1 text-neutral-400">改法：{finding.suggestion}</p>
+                                      ) : null}
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : (
+                                <p className="mt-2 text-xs text-neutral-600">
+                                  还没有审校。先生成正文，再让编辑挑问题。
+                                </p>
+                              )}
+                            </div>
                           );
                         })()}
 

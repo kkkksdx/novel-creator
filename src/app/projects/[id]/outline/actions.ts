@@ -14,6 +14,9 @@ import { buildOutlineContext } from '@/server/outline/context';
 import { chapterIssues } from '@/server/ai/roles/outliner';
 import { generateBeats, withChapterIndex } from '@/server/ai/roles/beat';
 import { replaceBeats } from '@/server/db/repositories/beats';
+import { replaceReviewFindings, setReviewStatus } from '@/server/db/repositories/review-findings';
+import { listBibleEntities } from '@/server/db/repositories/bible';
+import { generateReview } from '@/server/ai/roles/critic';
 import { repairChapter } from '@/server/ai/repair';
 import { createGateway } from '@/server/ai/gateway';
 import { createDeepSeekTransport } from '@/server/ai/transport';
@@ -290,4 +293,87 @@ export async function generateBeatsAction(formData: FormData): Promise<void> {
 
   revalidatePath(basePath(projectId));
   redirect(notice(projectId, `已生成 ${beats.length} 个节拍`));
+}
+
+/** 审校：产出结构化意见，替换上一轮未处理的意见 */
+export async function reviewChapterAction(formData: FormData): Promise<void> {
+  const projectId = String(formData.get('projectId') ?? '');
+  const chapterId = String(formData.get('chapterId') ?? '');
+  if (!projectId || !chapterId) redirect('/');
+
+  const db = getDb();
+  const context = buildOutlineContext(db, projectId);
+  if (!context) redirect('/');
+
+  const position = context.chapterNodes.findIndex((n) => n.id === chapterId);
+  const node = context.chapterNodes[position];
+  const chapter = context.chapters[position];
+  if (!node || !chapter) redirect(notice(projectId, '章节不存在'));
+
+  const payload = (node.payload ?? {}) as Record<string, unknown>;
+  const manuscript = (payload.manuscript ?? {}) as Record<string, unknown>;
+  const draftText = typeof manuscript.text === 'string' ? manuscript.text : '';
+  if (!draftText.trim()) redirect(notice(projectId, '这一章还没有正文，先生成正文'));
+
+  const config = loadAiConfig();
+  if (!config.apiKey) redirect(notice(projectId, '未配置 DEEPSEEK_API_KEY，无法审校'));
+
+  const estimate = estimateCostMicros(
+    [{ role: 'user', content: draftText }],
+    2_000,
+    config,
+  );
+
+  try {
+    assertBudget(db, projectId, BUDGET_PER_OUTLINE_MICROS, estimate);
+  } catch (error) {
+    redirect(notice(projectId, error instanceof Error ? error.message : '超出预算'));
+  }
+
+  const styleEntity = listBibleEntities(db, projectId, 'style')[0];
+  const styleSample =
+    typeof styleEntity?.payload === 'object' && styleEntity.payload
+      ? String((styleEntity.payload as Record<string, unknown>).detail ?? '')
+      : '';
+
+  const gateway = createGateway({
+    config,
+    transport: createDeepSeekTransport(config),
+    db,
+    projectId,
+  });
+
+  let result;
+  try {
+    result = await generateReview(gateway.complete, {
+      chapterIndex: chapter.index,
+      draftText,
+      styleSample,
+    });
+  } catch (error) {
+    redirect(notice(projectId, `审校失败：${error instanceof Error ? error.message : String(error)}`));
+  }
+
+  if (!result.value) {
+    const why = result.issues.map((issue) => issue.message).join('；') || '模型没有给出可用意见';
+    redirect(notice(projectId, `审校失败：${why}`));
+  }
+
+  const saved = replaceReviewFindings(db, projectId, chapterId, result.value);
+  revalidatePath(basePath(projectId));
+  redirect(notice(projectId, saved.length ? `得到 ${saved.length} 条意见` : '没有发现问题'));
+}
+
+export async function resolveFindingAction(formData: FormData): Promise<void> {
+  const projectId = String(formData.get('projectId') ?? '');
+  const findingId = String(formData.get('findingId') ?? '');
+  const status = String(formData.get('status') ?? '');
+  if (!projectId || !findingId) redirect('/');
+  if (status !== 'fixed' && status !== 'ignored' && status !== 'open') {
+    redirect(notice(projectId, '状态不合法'));
+  }
+
+  setReviewStatus(getDb(), findingId, status);
+  revalidatePath(basePath(projectId));
+  redirect(basePath(projectId));
 }

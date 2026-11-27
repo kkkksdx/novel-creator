@@ -102,6 +102,32 @@ export const foreshadows = sqliteTable(
   (t) => [index('foreshadows_project_idx').on(t.projectId, t.status)],
 );
 
+/** 审校意见：按条跟踪，可忽略可标记已修 */
+export const reviewFindings = sqliteTable(
+  'review_findings',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id),
+    chapterNodeId: text('chapter_node_id')
+      .notNull()
+      .references(() => outlineNodes.id),
+    category: text('category', {
+      enum: ['节奏', '逻辑', '文风', '毒点', '连续性'],
+    }).notNull(),
+    severity: text('severity', { enum: ['error', 'warn', 'info'] }).notNull(),
+    quote: text('quote').notNull().default(''),
+    issue: text('issue').notNull(),
+    suggestion: text('suggestion').notNull().default(''),
+    status: text('status', { enum: ['open', 'fixed', 'ignored'] }).notNull().default('open'),
+    ...audited,
+  },
+  (t) => [index('review_findings_chapter_idx').on(t.chapterNodeId, t.status)],
+);
+
 /** 版本历史：谁在什么时候改了什么（DAT-05） */
 export const revisions = sqliteTable(
   'revisions',
