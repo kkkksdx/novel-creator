@@ -4,6 +4,7 @@ import { getDb } from '@/server/db/client';
 import { getProject } from '@/server/db/repositories/projects';
 import { listOutlineNodes } from '@/server/db/repositories/outline';
 import { listBibleEntities } from '@/server/db/repositories/bible';
+import { Shortcuts } from '@/components/shortcuts';
 
 export const dynamic = 'force-dynamic';
 
@@ -81,6 +82,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         <span>角色 {characters.length}</span>
         <span>章节 {chapters.length}</span>
       </section>
+
+      <Shortcuts projectId={project.id} />
     </main>
   );
 }

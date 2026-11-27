@@ -12,6 +12,7 @@ import { getLedger, readLedger } from '@/server/db/repositories/state-ledgers';
 import { summarizeLedger } from '@/domain/state';
 import type { Beat } from '@/domain/schema';
 import { DraftPanel } from '@/components/draft-panel';
+import { Shortcuts } from '@/components/shortcuts';
 import {
   createChapterAction,
   fixChapterAction,
@@ -625,6 +626,8 @@ export default async function OutlinePage({
           )}
         </section>
       </div>
+
+      <Shortcuts projectId={project.id} />
     </main>
   );
 }

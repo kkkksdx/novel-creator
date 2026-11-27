@@ -5,6 +5,7 @@ import { getProject } from '@/server/db/repositories/projects';
 import { listBibleEntities } from '@/server/db/repositories/bible';
 import type { BibleEntity } from '@/server/db/schema';
 import { createEntityAction, deleteEntityAction, updateEntityAction } from './actions';
+import { Shortcuts } from '@/components/shortcuts';
 
 export const dynamic = 'force-dynamic';
 
@@ -199,6 +200,8 @@ export default async function BiblePage({
           );
         })}
       </div>
+
+      <Shortcuts projectId={project.id} />
     </main>
   );
 }
