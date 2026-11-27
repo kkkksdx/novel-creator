@@ -1,0 +1,9 @@
+packages:
+  - '.'
+
+# pnpm 11 用 allowBuilds 放行构建脚本（见技术栈 §6.1）
+allowBuilds:
+  better-sqlite3: true
+  esbuild: true
+  onnxruntime-node: true
+  protobufjs: true

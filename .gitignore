@@ -22,6 +22,7 @@ data/
 coverage/
 .vitest/
 dist/
+*.tsbuildinfo
 
 # 编辑器与系统
 .DS_Store
