@@ -52,6 +52,18 @@ describe('变更快照', () => {
     );
     expect(entries.map((e) => e.key).sort()).toEqual(['cast', 'title']);
   });
+
+  it('正文按字数展示并截断，不把全文铺进差异表', () => {
+    const entries = diffEntries(
+      { manuscript: { text: '旧稿', words: 2 } },
+      { manuscript: { text: '新'.repeat(200), words: 200 } },
+    );
+    const manuscript = entries.find((entry) => entry.key === 'manuscript')!;
+    expect(manuscript.from).toBe('正文 2 字：旧稿');
+    expect(manuscript.to).toContain('正文 200 字：');
+    expect(manuscript.to).toContain('共 200 字）');
+    expect(manuscript.to.length).toBeLessThan(120);
+  });
 });
 
 describe('回滚', () => {

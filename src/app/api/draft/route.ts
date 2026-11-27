@@ -101,7 +101,8 @@ export async function POST(request: Request): Promise<Response> {
         updateOutlineNode(db, chapterId, {
           payload: {
             ...beforePayload,
-            manuscript: { text, words, updatedAt: new Date().toISOString() },
+            // 整段替换，顺带清掉手改标记：从这一刻起这稿是模型写的
+            manuscript: { text, words, updatedAt: new Date().toISOString(), editedBy: 'agent' },
           },
         });
 

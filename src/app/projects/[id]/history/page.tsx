@@ -109,8 +109,8 @@ export default async function HistoryPage({
                             {entries.map((entry) => (
                               <tr key={entry.key} className="align-top">
                                 <td className="py-0.5 pr-2 text-neutral-500">{entry.key}</td>
-                                <td className="py-0.5 pr-2 text-red-400/80">{entry.from}</td>
-                                <td className="py-0.5 text-emerald-400/80">{entry.to}</td>
+                                <td className="py-0.5 pr-2 break-all text-red-400/80">{entry.from}</td>
+                                <td className="py-0.5 break-all text-emerald-400/80">{entry.to}</td>
                               </tr>
                             ))}
                           </tbody>

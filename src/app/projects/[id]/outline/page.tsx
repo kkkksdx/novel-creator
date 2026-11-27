@@ -309,6 +309,8 @@ export default async function OutlinePage({
                               projectId={project.id}
                               chapterId={node.id}
                               initialText={draftText}
+                              initialManual={manuscript.editedBy === 'human'}
+                              locked={node.status === 'locked'}
                             />
                           );
                         })()}
