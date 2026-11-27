@@ -139,7 +139,7 @@ export const runTraces = sqliteTable(
     outputRef: text('output_ref'),
     tokensIn: integer('tokens_in').notNull().default(0),
     tokensOut: integer('tokens_out').notNull().default(0),
-    cost: integer('cost_micros').notNull().default(0),
+    costMicros: integer('cost_micros').notNull().default(0),
     durationMs: integer('duration_ms').notNull().default(0),
     ok: integer('ok', { mode: 'boolean' }).notNull().default(true),
     failedRules: text('failed_rules', { mode: 'json' })
