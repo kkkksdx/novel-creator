@@ -15,6 +15,7 @@ const SeedForm = z.object({
   logline: z.string().trim().max(120).default(''),
   protagonistWant: z.string().trim().max(200).default(''),
   mainObstacle: z.string().trim().max(200).default(''),
+  templateId: z.string().trim().max(60).default(''),
 });
 
 export type SeedActionState = { error?: string };
@@ -34,6 +35,7 @@ export async function createProjectAction(
     logline: formData.get('logline') ?? '',
     protagonistWant: formData.get('protagonistWant') ?? '',
     mainObstacle: formData.get('mainObstacle') ?? '',
+    templateId: formData.get('templateId') ?? '',
   });
 
   if (!parsed.success) {
@@ -59,6 +61,7 @@ export async function createProjectAction(
       logline: input.logline,
       protagonistWant: input.protagonistWant,
       mainObstacle: input.mainObstacle,
+      templateId: input.templateId || null,
       draft: true,
     },
   });
