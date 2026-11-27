@@ -31,7 +31,7 @@ export interface PromptSpec<I> {
 export const prompts = {
   premise: {
     id: 'premise',
-    version: 'premise/v1',
+    version: 'premise/v2',
     build: premisePrompt,
   } satisfies PromptSpec<PremiseInput>,
   arc: {
@@ -46,7 +46,7 @@ export const prompts = {
   } satisfies PromptSpec<ChapterInput>,
   beat: {
     id: 'beat',
-    version: 'beat/v1',
+    version: 'beat/v2',
     build: beatPrompt,
   } satisfies PromptSpec<BeatInput>,
   draft: {
@@ -56,7 +56,7 @@ export const prompts = {
   } satisfies PromptSpec<DraftInput>,
   critic: {
     id: 'critic',
-    version: 'critic/v1',
+    version: 'critic/v2',
     build: criticPrompt,
   } satisfies PromptSpec<CriticInput>,
   state: {

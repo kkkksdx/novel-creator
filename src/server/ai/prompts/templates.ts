@@ -26,10 +26,7 @@ export interface PremiseInput extends ProjectBrief {
 }
 
 export function premisePrompt(input: PremiseInput): ChatMessage[] {
-  const system = render(
-    `你是【故事策划】。只输出 JSON 数组，不要解释，不要 Markdown 代码块。`,
-    {},
-  );
+  const system = render(`你是【故事策划】。只输出一个 JSON 对象，不要解释，不要 Markdown 代码块。`, {});
 
   const user = render(
     `【作者的一句话想法】
@@ -48,8 +45,8 @@ export function premisePrompt(input: PremiseInput): ChatMessage[] {
 2. antiTheme 要真的能和 theme 对抗，不是它的反面口号。
 3. protagonist.flaw 必须是会导致失败的具体缺陷，不是“太善良”。
 4. antagonist.whyNow 要回答“为什么冲突是现在爆发，而不是去年”。
-5. 输出 JSON 数组，每项字段：logline / theme / antiTheme / protagonist{want,need,flaw} /
-   antagonist{want,power,whyNow} / endingDirection / tone。
+5. 输出 JSON 对象：{ "items": [ ... ] }，items 是长度 3 的数组，每项字段：logline / theme /
+   antiTheme / protagonist{want,need,flaw} / antagonist{want,power,whyNow} / endingDirection / tone。
 
 【自检】输出前逐条核对以上 5 条。`,
     {
@@ -191,7 +188,7 @@ export interface BeatInput {
 }
 
 export function beatPrompt(input: BeatInput): ChatMessage[] {
-  const system = '你是【场景节拍师】。只输出 JSON 数组，不要解释，不要 Markdown 代码块。';
+  const system = '你是【场景节拍师】。只输出 JSON 对象，不要解释，不要 Markdown 代码块。';
 
   const user = render(
     `【本章】
@@ -208,7 +205,7 @@ export function beatPrompt(input: BeatInput): ChatMessage[] {
 2. goal / conflict / outcome 各写一句话，必须具体，禁止“内心挣扎”这类空转。
 3. 每个节拍都要有 infoGain：读者在这一点获得了什么新信息。
 4. 最后一个节拍必须落到本章的价值转折上。
-5. 输出 JSON 数组，每项字段：kind / goal / conflict / outcome / infoGain。`,
+5. 输出 JSON 对象：{ "items": [ ... ] }，items 里每项字段：kind / goal / conflict / outcome / infoGain。`,
     {
       chapterIndex: input.chapterIndex,
       chapterTitle: input.chapterTitle,
@@ -300,7 +297,7 @@ export interface CriticInput {
 }
 
 export function criticPrompt(input: CriticInput): ChatMessage[] {
-  const system = '你是【编辑】。只输出 JSON 数组，不要解释，不要 Markdown 代码块。';
+  const system = '你是【编辑】。只输出 JSON 对象，不要解释，不要 Markdown 代码块。';
 
   const user = render(
     `【正文】第 {{chapterIndex}} 章
@@ -318,8 +315,8 @@ export function criticPrompt(input: CriticInput): ChatMessage[] {
 3. category 只能是：节奏 / 逻辑 / 文风 / 毒点 / 连续性。
 4. issue 说清“哪里不对”，suggestion 说清“怎么改”，都要具体。
 5. 不要提“可以更精彩”“建议加强冲突”这类空话。
-6. 输出 JSON 数组，每项字段：category / severity / quote / issue / suggestion。
-   severity 取 error（必须改）/ warn（该改）/ info（可选）。`,
+6. 输出 JSON 对象：{ "items": [ ... ] }，items 里每项字段：category / severity / quote / issue /
+   suggestion。severity 取 error（必须改）/ warn（该改）/ info（可选）。`,
     {
       chapterIndex: input.chapterIndex,
       draftText: input.draftText,

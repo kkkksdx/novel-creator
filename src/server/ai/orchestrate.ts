@@ -59,6 +59,19 @@ export function mergeWhitelist(
   return merged;
 }
 
+/**
+ * json_object 模式不允许顶层数组，模型常把数组包进 {"items": [...]} 之类的对象。
+ * 这里做一次归一：对象里恰好只有一个数组值时，取出那个数组。
+ */
+export function normalizePayload(value: unknown): unknown {
+  if (Array.isArray(value)) return value;
+  if (isRecord(value)) {
+    const arrays = Object.values(value).filter(Array.isArray);
+    if (arrays.length === 1) return arrays[0];
+  }
+  return value;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -78,7 +91,7 @@ export async function generate<I, T>(
   const evaluate = (raw: string): { value?: T; issues: Issue[] } => {
     let json: unknown;
     try {
-      json = extractJson(raw);
+      json = normalizePayload(extractJson(raw));
     } catch {
       return { issues: [{ ruleId: 'PARSE', message: '输出不是合法 JSON' }] };
     }

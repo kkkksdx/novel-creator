@@ -18,12 +18,14 @@ export interface TransportResponse {
   content: string;
   tokensIn: number;
   tokensOut: number;
+  /** stop / length / …；length 表示被 max_tokens 截断 */
+  finishReason?: string;
 }
 
 export type Transport = (request: TransportRequest) => Promise<TransportResponse>;
 
 interface OpenAiCompatibleResponse {
-  choices?: Array<{ message?: { content?: string } }>;
+  choices?: Array<{ message?: { content?: string }; finish_reason?: string }>;
   usage?: { prompt_tokens?: number; completion_tokens?: number };
 }
 
@@ -47,6 +49,7 @@ export function createDeepSeekTransport(config: AiConfig): Transport {
         temperature,
         max_tokens: maxTokens,
         ...(json ? { response_format: { type: 'json_object' } } : {}),
+        ...(config.reasoningEffort ? { reasoning_effort: config.reasoningEffort } : {}),
       }),
     });
 
@@ -56,13 +59,13 @@ export function createDeepSeekTransport(config: AiConfig): Transport {
     }
 
     const data = (await response.json()) as OpenAiCompatibleResponse;
-    const content = data.choices?.[0]?.message?.content;
-    if (!content) throw new Error('模型返回为空');
+    const content = data.choices?.[0]?.message?.content ?? '';
 
     return {
       content,
       tokensIn: data.usage?.prompt_tokens ?? 0,
       tokensOut: data.usage?.completion_tokens ?? 0,
+      finishReason: data.choices?.[0]?.finish_reason,
     };
   };
 }

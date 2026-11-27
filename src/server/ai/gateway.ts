@@ -92,11 +92,18 @@ export function createGateway(options: GatewayOptions) {
         messages: request.messages,
         json: request.json ?? false,
         temperature: request.temperature ?? 0.8,
-        maxTokens: request.maxTokens ?? 4_000,
+        // 推理模型会先消耗思考 token，上限必须留足；未用完的额度不产生费用
+        maxTokens: request.maxTokens ?? 16_000,
         signal: controller.signal,
       });
 
-      if (!result.content.trim()) throw new AiError('EMPTY', '模型返回空内容');
+      if (!result.content.trim()) {
+        const hint =
+          result.finishReason === 'length'
+            ? `输出被 max_tokens 截断（推理模型的思考 token 也算在内，已用 ${result.tokensOut}），请提高上限`
+            : '模型返回空内容';
+        throw new AiError('EMPTY', hint);
+      }
 
       trace({ ok: true, result });
 

@@ -46,7 +46,7 @@ export async function repairChapter(
     messages,
     json: true,
     temperature: 0.4,
-    maxTokens: 2_000,
+    maxTokens: 6_000,
   });
 
   let next: unknown;

@@ -3,6 +3,8 @@ export interface AiConfig {
   baseUrl: string;
   chatModel: string;
   reasonerModel: string;
+  /** 推理模型的思考预算（low/high/max）；空串表示不传 */
+  reasoningEffort: string;
   timeoutMs: number;
   /** 每百万 token 的美元单价 */
   priceInUsdPerMTok: number;
@@ -22,6 +24,7 @@ export function loadAiConfig(env: NodeJS.ProcessEnv = process.env): AiConfig {
     // 模型名走配置，不硬编码型号（AGT-08）
     chatModel: env.DEEPSEEK_MODEL_CHAT ?? 'deepseek-chat',
     reasonerModel: env.DEEPSEEK_MODEL_REASONER ?? 'deepseek-reasoner',
+    reasoningEffort: env.DEEPSEEK_REASONING_EFFORT ?? '',
     timeoutMs: num(env.AI_TIMEOUT_MS, 120_000),
     priceInUsdPerMTok: num(env.PRICE_IN_USD_PER_MTOK, 0.28),
     priceOutUsdPerMTok: num(env.PRICE_OUT_USD_PER_MTOK, 0.42),
