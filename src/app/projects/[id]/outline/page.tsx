@@ -7,6 +7,7 @@ import type { RuleFinding } from '@/domain/rules';
 import { buildOutlineContext } from '@/server/outline/context';
 import { listBeats, toBeat } from '@/server/db/repositories/beats';
 import type { Beat } from '@/domain/schema';
+import { DraftPanel } from '@/components/draft-panel';
 import { createChapterAction, fixChapterAction, generateBeatsAction, saveChapterAction } from './actions';
 
 export const dynamic = 'force-dynamic';
@@ -216,6 +217,19 @@ export default async function OutlinePage({
                                 </p>
                               )}
                             </div>
+                          );
+                        })()}
+
+                        {(() => {
+                          const payload = (node.payload ?? {}) as Record<string, unknown>;
+                          const manuscript = (payload.manuscript ?? {}) as Record<string, unknown>;
+                          const draftText = typeof manuscript.text === 'string' ? manuscript.text : '';
+                          return (
+                            <DraftPanel
+                              projectId={project.id}
+                              chapterId={node.id}
+                              initialText={draftText}
+                            />
                           );
                         })()}
 

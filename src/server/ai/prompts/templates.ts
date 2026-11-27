@@ -226,6 +226,71 @@ export function beatPrompt(input: BeatInput): ChatMessage[] {
   ];
 }
 
+/* ------------------------------ 正文草稿 ------------------------------ */
+
+export interface DraftInput {
+  chapterIndex: number;
+  chapterTitle: string;
+  purpose: string;
+  conflict: string;
+  cost: string;
+  pov: string;
+  time: string;
+  place: string;
+  cast: string;
+  beats: string;
+  styleSample: string;
+  previousTail: string;
+}
+
+export function draftPrompt(input: DraftInput): ChatMessage[] {
+  const system = '你是【执笔】。直接写正文，不要标题、不要解释、不要 Markdown 标记。';
+
+  const user = render(
+    `【本章】
+第 {{chapterIndex}} 章《{{chapterTitle}}》
+目的：{{purpose}}
+冲突：{{conflict}}　代价：{{cost}}
+POV：{{pov}}　时间：{{time}}　地点：{{place}}
+登场：{{cast}}
+
+【节拍】
+{{beats}}
+
+【上一章结尾】
+{{previousTail}}
+
+【文风样张】
+{{styleSample}}
+
+【要求】
+1. 按节拍顺序推进，不要跳过任何一节，也不要在节拍之间加解释性旁白。
+2. 只写这一章，不要提前写下一章的内容，不要在结尾做总结。
+3. 对话要带动作，不要连续三句以上的纯对白。
+4. 收在本章的价值转折上，最后一句留悬念。
+5. 语言贴近文风样张，不要用“仿佛”“似乎”这类模糊词堆气氛。`,
+    {
+      chapterIndex: input.chapterIndex,
+      chapterTitle: input.chapterTitle,
+      purpose: input.purpose,
+      conflict: input.conflict,
+      cost: input.cost,
+      pov: input.pov,
+      time: input.time,
+      place: input.place,
+      cast: input.cast,
+      beats: input.beats || '（尚无节拍，按本章目的自行安排）',
+      previousTail: input.previousTail || '（这是第一章）',
+      styleSample: input.styleSample || '（尚未设置文风样张，保持克制、具体、少形容词）',
+    },
+  );
+
+  return [
+    { role: 'system', content: system },
+    { role: 'user', content: user },
+  ];
+}
+
 /* ------------------------------ 修复 ------------------------------ */
 
 export interface RepairInput {
