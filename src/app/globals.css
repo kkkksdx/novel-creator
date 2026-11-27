@@ -1,12 +1,137 @@
 @import 'tailwindcss';
 
-:root {
+/*
+ * 主题层
+ *
+ * 界面颜色统一走 neutral 色阶（bg-neutral-950 = 最底层背景、text-neutral-300 = 正文、
+ * border-neutral-800 = 分隔线…），Tailwind 把这些工具类编译成 `var(--color-neutral-800)`。
+ * 所以换肤 = 在 `[data-theme]` 块里覆盖这组变量，组件一行都不用改。
+ *
+ * 亮度约定：950 最亮/最底，50 最暗。深色主题直接用 Tailwind 默认值；
+ * 浅色主题把这套亮度整体反过来，于是所有页面自动"翻面"。
+ *
+ * 新增主题：加一个 [data-theme='xxx'] 块 + 在 src/lib/theme.ts 登记，别的什么都不用动。
+ */
+
+:root,
+[data-theme='dark'] {
   color-scheme: dark;
+  --app-bg: #0f1012;
+  --app-text: #e7e7ea;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --app-bg: #f4f4f5;
+  --app-text: #262626;
+
+  --color-neutral-50: #0a0a0a;
+  --color-neutral-100: #171717;
+  --color-neutral-200: #262626;
+  --color-neutral-300: #404040;
+  --color-neutral-400: #525252;
+  --color-neutral-500: #6b6b6b;
+  --color-neutral-600: #6f6f6f;
+  --color-neutral-700: #c9c9c9;
+  --color-neutral-800: #e2e2e2;
+  --color-neutral-900: #f2f2f2;
+  --color-neutral-950: #ffffff;
+
+  /* 强调色在白底上要压深，否则对比度不够 */
+  --color-sky-300: #0c4a6e;
+  --color-sky-400: #0369a1;
+  --color-violet-400: #6d28d9;
+  --color-amber-200: #92400e;
+  --color-amber-400: #b45309;
+  --color-amber-500: #b45309;
+  --color-amber-700: #d97706;
+  --color-amber-800: #b45309;
+  --color-amber-950: #fef3c7;
+  --color-emerald-400: #047857;
+  --color-emerald-500: #059669;
+  --color-emerald-600: #047857;
+  --color-red-300: #b91c1c;
+  --color-red-400: #b91c1c;
+  --color-red-500: #dc2626;
+  --color-red-900: #fee2e2;
+  --color-red-950: #fee2e2;
+}
+
+[data-theme='paper'] {
+  color-scheme: light;
+  --app-bg: #f7f1e1;
+  --app-text: #3f3628;
+
+  --color-neutral-50: #120f0a;
+  --color-neutral-100: #1d1912;
+  --color-neutral-200: #2a241a;
+  --color-neutral-300: #3f3628;
+  --color-neutral-400: #5f5138;
+  --color-neutral-500: #7d6b50;
+  --color-neutral-600: #8a7654;
+  --color-neutral-700: #cbb894;
+  --color-neutral-800: #e3d6b8;
+  --color-neutral-900: #f4ecda;
+  --color-neutral-950: #fbf6e9;
+
+  --color-sky-300: #134e4a;
+  --color-sky-400: #0f5f6e;
+  --color-violet-400: #6b3f9e;
+  --color-amber-200: #8a5a12;
+  --color-amber-400: #9a6b1f;
+  --color-amber-500: #9a6b1f;
+  --color-amber-700: #c08a2e;
+  --color-amber-800: #9a6b1f;
+  --color-amber-950: #f6e4bd;
+  --color-emerald-400: #2f6b46;
+  --color-emerald-500: #3a7d52;
+  --color-emerald-600: #2f6b46;
+  --color-red-300: #9b2c2c;
+  --color-red-400: #9b2c2c;
+  --color-red-500: #b33636;
+  --color-red-900: #f3d9d3;
+  --color-red-950: #f3d9d3;
+}
+
+[data-theme='contrast'] {
+  color-scheme: dark;
+  --app-bg: #000000;
+  --app-text: #ffffff;
+
+  --color-neutral-50: #ffffff;
+  --color-neutral-100: #ffffff;
+  --color-neutral-200: #ffffff;
+  --color-neutral-300: #ffffff;
+  --color-neutral-400: #e5e5e5;
+  --color-neutral-500: #c4c4c4;
+  --color-neutral-600: #9a9a9a;
+  --color-neutral-700: #707070;
+  --color-neutral-800: #4d4d4d;
+  --color-neutral-900: #0a0a0a;
+  --color-neutral-950: #000000;
+
+  --color-sky-300: #bae6fd;
+  --color-sky-400: #7dd3fc;
+  --color-violet-400: #c4b5fd;
+  --color-amber-200: #fde68a;
+  --color-amber-400: #fcd34d;
+  --color-amber-500: #fbbf24;
+  --color-amber-700: #f59e0b;
+  --color-amber-800: #b45309;
+  --color-amber-950: #1f1503;
+  --color-emerald-400: #6ee7b7;
+  --color-emerald-500: #34d399;
+  --color-emerald-600: #10b981;
+  --color-red-300: #fca5a5;
+  --color-red-400: #f87171;
+  --color-red-500: #ef4444;
+  --color-red-900: #2a0a0a;
+  --color-red-950: #2a0a0a;
 }
 
 body {
-  background: #0f1012;
-  color: #e7e7ea;
+  background: var(--app-bg);
+  color: var(--app-text);
   font-family:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans SC', 'Microsoft YaHei',
     sans-serif;

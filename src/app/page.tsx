@@ -15,6 +15,9 @@ export default function HomePage() {
           <p className="mt-1 text-sm text-neutral-500">结构化的故事圣经与大纲，Agent 执行，作者决定。</p>
         </div>
         <div className="flex items-center gap-4">
+          <Link href="/settings" className="text-xs text-neutral-500 hover:text-neutral-300">
+            设置
+          </Link>
           <a
             href="/intro.html"
             target="_blank"
