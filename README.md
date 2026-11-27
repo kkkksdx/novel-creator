@@ -1,5 +1,7 @@
 # Novel Creator
 
+[![CI](https://github.com/kkkksdx/novel-creator/actions/workflows/ci.yml/badge.svg)](https://github.com/kkkksdx/novel-creator/actions/workflows/ci.yml)
+
 辅助写小说的 Agent 应用。核心资产是结构化的「故事圣经 + 大纲树」，不是生成出来的文字。
 
 ## 状态
