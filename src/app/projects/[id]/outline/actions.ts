@@ -10,6 +10,14 @@ import {
   updateOutlineNode,
 } from '@/server/db/repositories/outline';
 import { recordChange } from '@/server/revisions/record';
+import { buildOutlineContext } from '@/server/outline/context';
+import { chapterIssues } from '@/server/ai/roles/outliner';
+import { repairChapter } from '@/server/ai/repair';
+import { createGateway } from '@/server/ai/gateway';
+import { createDeepSeekTransport } from '@/server/ai/transport';
+import { loadAiConfig } from '@/server/ai/config';
+import { assertBudget, estimateCostMicros } from '@/server/ai/budget';
+import { BUDGET_PER_OUTLINE_MICROS } from '@/server/ai/config';
 
 const basePath = (projectId: string) => `/projects/${projectId}/outline`;
 const fail = (projectId: string, message: string) =>
@@ -119,4 +127,99 @@ export async function saveChapterAction(formData: FormData): Promise<void> {
 
   revalidatePath(basePath(projectId));
   redirect(basePath(projectId));
+}
+
+const notice = (projectId: string, message: string) =>
+  `${basePath(projectId)}?msg=${encodeURIComponent(message)}`;
+
+/** 一键修：只改被规则点名的字段，改完重新校验 */
+export async function fixChapterAction(formData: FormData): Promise<void> {
+  const projectId = String(formData.get('projectId') ?? '');
+  const chapterId = String(formData.get('chapterId') ?? '');
+  if (!projectId || !chapterId) redirect('/');
+
+  const db = getDb();
+  const context = buildOutlineContext(db, projectId);
+  if (!context) redirect('/');
+  if (!context.premise || !context.arc) {
+    redirect(notice(projectId, '种子或故事弧不完整，先补齐再修'));
+  }
+
+  const position = context.chapterNodes.findIndex((node) => node.id === chapterId);
+  const chapter = context.chapters[position];
+  if (!chapter) redirect(notice(projectId, '章节不存在'));
+
+  const ruleContext = {
+    profile: context.premise.profile,
+    premise: context.premise,
+    arc: context.arc,
+    chapters: context.chapters,
+    foreshadows: context.foreshadows,
+    characters: context.characters,
+    glossary: context.glossary,
+  };
+
+  const issues = chapterIssues(ruleContext, context.chapters, chapter.index).filter(
+    (issue) => issue.field !== undefined,
+  );
+
+  if (issues.length === 0) redirect(notice(projectId, '这一章没有需要自动修的问题'));
+
+  const config = loadAiConfig();
+  if (!config.apiKey) redirect(notice(projectId, '未配置 DEEPSEEK_API_KEY，无法调用模型'));
+
+  const estimate = estimateCostMicros(
+    [{ role: 'user', content: JSON.stringify(chapter) }],
+    2_000,
+    config,
+  );
+
+  try {
+    assertBudget(db, projectId, BUDGET_PER_OUTLINE_MICROS, estimate);
+  } catch (error) {
+    redirect(notice(projectId, error instanceof Error ? error.message : '超出预算'));
+  }
+
+  const gateway = createGateway({
+    config,
+    transport: createDeepSeekTransport(config),
+    db,
+    projectId,
+  });
+
+  let result;
+  try {
+    result = await repairChapter(gateway.complete, {
+      chapter,
+      issues,
+      validate: (candidate) =>
+        chapterIssues(
+          ruleContext,
+          [...context.chapters.filter((c) => c.index !== chapter.index), candidate],
+          chapter.index,
+        ),
+    });
+  } catch (error) {
+    redirect(notice(projectId, `模型调用失败：${error instanceof Error ? error.message : String(error)}`));
+  }
+
+  if (result.status === 'repaired' && result.chapter) {
+    updateOutlineNode(db, chapterId, {
+      payload: result.chapter as unknown as Record<string, unknown>,
+    });
+    recordChange(db, {
+      projectId,
+      entityType: 'outline.chapter',
+      entityId: chapterId,
+      source: 'agent',
+      before: chapter as unknown as Record<string, unknown>,
+      after: result.chapter as unknown as Record<string, unknown>,
+      note: `一键修：${issues.map((i) => i.ruleId).join(',')}`,
+    });
+    revalidatePath(basePath(projectId));
+    redirect(notice(projectId, '已修复'));
+  }
+
+  const remaining = result.issues.map((issue) => issue.message).join('；') || '模型未给出有效修改';
+  redirect(notice(projectId, `模型没能修好：${remaining}`));
 }

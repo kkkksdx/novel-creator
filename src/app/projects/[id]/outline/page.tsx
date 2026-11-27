@@ -1,14 +1,11 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getDb } from '@/server/db/client';
-import { getProject } from '@/server/db/repositories/projects';
-import { listBibleEntities } from '@/server/db/repositories/bible';
-import { listOutlineNodes } from '@/server/db/repositories/outline';
 import { runRules } from '@/domain/rules';
 import { groupByChapter, sortFindings, summarize } from '@/domain/rules/report';
 import type { RuleFinding } from '@/domain/rules';
-import { toChapter, toCharacters, toPremise } from '@/server/outline/view';
-import { createChapterAction, saveChapterAction } from './actions';
+import { buildOutlineContext } from '@/server/outline/context';
+import { createChapterAction, fixChapterAction, saveChapterAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,20 +21,15 @@ export default async function OutlinePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; msg?: string }>;
 }) {
   const { id } = await params;
-  const { error } = await searchParams;
+  const { error, msg } = await searchParams;
   const db = getDb();
-  const project = getProject(db, id);
-  if (!project) notFound();
+  const context = buildOutlineContext(db, id);
+  if (!context) notFound();
 
-  const premiseNode = listOutlineNodes(db, project.id, 'premise')[0];
-  const premise = toPremise(premiseNode, project);
-  const chapterNodes = listOutlineNodes(db, project.id, 'chapter');
-  const chapters = chapterNodes.map((node, i) => toChapter(node, i + 1));
-  const characters = toCharacters(listBibleEntities(db, project.id, 'character'));
-  const glossary = listBibleEntities(db, project.id, 'glossary').map((e) => e.name);
+  const { project, premise, chapters, chapterNodes, characters, glossary } = context;
 
   const findings =
     premise && chapters.length
@@ -65,6 +57,12 @@ export default async function OutlinePage({
       {error ? (
         <p className="mt-4 rounded-md border border-red-900 bg-red-950/40 px-3 py-2 text-sm text-red-300">
           {error}
+        </p>
+      ) : null}
+
+      {msg ? (
+        <p className="mt-4 rounded-md border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-neutral-300">
+          {msg}
         </p>
       ) : null}
 
@@ -167,22 +165,36 @@ export default async function OutlinePage({
 
                       <div className="border-t border-neutral-800 p-3">
                         {own.length ? (
-                          <ul className="mb-3 space-y-1 text-xs">
-                            {own.map((f, k) => (
-                              <li
-                                key={k}
-                                className={
-                                  f.severity === 'error'
-                                    ? 'text-red-400'
-                                    : f.severity === 'warn'
-                                      ? 'text-amber-400'
-                                      : 'text-neutral-500'
-                                }
-                              >
-                                {f.ruleId} · {f.message}
-                              </li>
-                            ))}
-                          </ul>
+                          <div className="mb-3 flex items-start justify-between gap-3">
+                            <ul className="space-y-1 text-xs">
+                              {own.map((f, k) => (
+                                <li
+                                  key={k}
+                                  className={
+                                    f.severity === 'error'
+                                      ? 'text-red-400'
+                                      : f.severity === 'warn'
+                                        ? 'text-amber-400'
+                                        : 'text-neutral-500'
+                                  }
+                                >
+                                  {f.ruleId} · {f.message}
+                                </li>
+                              ))}
+                            </ul>
+                            {own.some((f) => f.field) ? (
+                              <form action={fixChapterAction} className="shrink-0">
+                                <input type="hidden" name="projectId" value={project.id} />
+                                <input type="hidden" name="chapterId" value={node.id} />
+                                <button
+                                  type="submit"
+                                  className="rounded border border-neutral-700 px-2 py-1 text-xs hover:border-neutral-500"
+                                >
+                                  一键修
+                                </button>
+                              </form>
+                            ) : null}
+                          </div>
                         ) : null}
 
                         <form action={saveChapterAction} className="space-y-2">
