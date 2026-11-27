@@ -18,6 +18,7 @@ import {
   resolveFindingAction,
   reviewChapterAction,
   saveChapterAction,
+  toggleLockAction,
   updateLedgerAction,
 } from './actions';
 
@@ -192,6 +193,50 @@ export default async function OutlinePage({
                       </summary>
 
                       <div className="border-t border-neutral-800 p-3">
+                        <div className="mb-2 flex items-center justify-between border-b border-neutral-800 pb-2">
+                          <span className="text-xs text-neutral-500">
+                            {chapter.status === 'locked'
+                              ? '已锁定：生成类操作已禁用'
+                              : chapter.status === 'checked'
+                                ? '已校对'
+                                : '草稿'}
+                          </span>
+                          {chapter.status === 'locked' ? (
+                            <details className="relative">
+                              <summary className="cursor-pointer rounded border border-neutral-700 px-2 py-0.5 text-xs hover:border-neutral-500">
+                                解锁
+                              </summary>
+                              <form action={toggleLockAction} className="mt-2">
+                                <input type="hidden" name="projectId" value={project.id} />
+                                <input type="hidden" name="chapterId" value={node.id} />
+                                <input type="hidden" name="intent" value="unlock" />
+                                <input type="hidden" name="confirm" value="yes" />
+                                <p className="text-xs text-amber-500/80">
+                                  解锁后这一章可能被重新生成覆盖，确定？
+                                </p>
+                                <button
+                                  type="submit"
+                                  className="mt-1 rounded border border-amber-800 px-2 py-0.5 text-xs text-amber-400"
+                                >
+                                  确认解锁
+                                </button>
+                              </form>
+                            </details>
+                          ) : (
+                            <form action={toggleLockAction}>
+                              <input type="hidden" name="projectId" value={project.id} />
+                              <input type="hidden" name="chapterId" value={node.id} />
+                              <input type="hidden" name="intent" value="lock" />
+                              <button
+                                type="submit"
+                                className="rounded border border-neutral-700 px-2 py-0.5 text-xs hover:border-neutral-500"
+                              >
+                                锁定本章
+                              </button>
+                            </form>
+                          )}
+                        </div>
+
                         {(() => {
                           const beats = beatsByChapter.get(node.id) ?? [];
                           return (

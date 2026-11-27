@@ -4,6 +4,7 @@ import { updateOutlineNode } from '@/server/db/repositories/outline';
 import { listBeats, toBeat } from '@/server/db/repositories/beats';
 import { listBibleEntities } from '@/server/db/repositories/bible';
 import { buildOutlineContext } from '@/server/outline/context';
+import { generationBlocked } from '@/server/outline/lock';
 import { recordChange } from '@/server/revisions/record';
 import { loadAiConfig } from '@/server/ai/config';
 import { prompts } from '@/server/ai/prompts';
@@ -30,6 +31,9 @@ export async function POST(request: Request): Promise<Response> {
   const position = context.chapterNodes.findIndex((node) => node.id === chapterId);
   const chapter = context.chapters[position];
   if (!chapter) return NextResponse.json({ error: '章节不存在' }, { status: 404 });
+
+  const blocked = generationBlocked(context.chapterNodes[position]!);
+  if (blocked) return NextResponse.json({ error: blocked }, { status: 409 });
 
   const config = loadAiConfig();
   if (!config.apiKey) {

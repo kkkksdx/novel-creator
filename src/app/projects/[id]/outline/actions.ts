@@ -11,6 +11,7 @@ import {
 } from '@/server/db/repositories/outline';
 import { recordChange } from '@/server/revisions/record';
 import { buildOutlineContext } from '@/server/outline/context';
+import { canUnlock, generationBlocked } from '@/server/outline/lock';
 import { chapterIssues } from '@/server/ai/roles/outliner';
 import { generateBeats, withChapterIndex } from '@/server/ai/roles/beat';
 import { replaceBeats } from '@/server/db/repositories/beats';
@@ -30,6 +31,15 @@ import { BUDGET_PER_OUTLINE_MICROS } from '@/server/ai/config';
 const basePath = (projectId: string) => `/projects/${projectId}/outline`;
 const fail = (projectId: string, message: string) =>
   `${basePath(projectId)}?error=${encodeURIComponent(message)}`;
+const notice = (projectId: string, message: string) =>
+  `${basePath(projectId)}?msg=${encodeURIComponent(message)}`;
+
+/** 生成类动作的前置校验：锁定章节一律拒绝 */
+function rejectIfLocked(projectId: string, node: { status: string } | undefined): void {
+  if (!node) return;
+  const blocked = generationBlocked(node as Parameters<typeof generationBlocked>[0]);
+  if (blocked) redirect(notice(projectId, blocked));
+}
 
 function splitList(value: FormDataEntryValue | null): string[] {
   return String(value ?? '')
@@ -123,6 +133,7 @@ export async function saveChapterAction(formData: FormData): Promise<void> {
 
   const db = getDb();
   const existing = getOutlineNode(db, id);
+  rejectIfLocked(projectId, existing);
   updateOutlineNode(db, id, { payload });
   recordChange(db, {
     projectId,
@@ -136,9 +147,6 @@ export async function saveChapterAction(formData: FormData): Promise<void> {
   revalidatePath(basePath(projectId));
   redirect(basePath(projectId));
 }
-
-const notice = (projectId: string, message: string) =>
-  `${basePath(projectId)}?msg=${encodeURIComponent(message)}`;
 
 /** 一键修：只改被规则点名的字段，改完重新校验 */
 export async function fixChapterAction(formData: FormData): Promise<void> {
@@ -156,6 +164,7 @@ export async function fixChapterAction(formData: FormData): Promise<void> {
   const position = context.chapterNodes.findIndex((node) => node.id === chapterId);
   const chapter = context.chapters[position];
   if (!chapter) redirect(notice(projectId, '章节不存在'));
+  rejectIfLocked(projectId, context.chapterNodes[position]);
 
   const ruleContext = {
     profile: context.premise.profile,
@@ -246,6 +255,7 @@ export async function generateBeatsAction(formData: FormData): Promise<void> {
   const chapter = context.chapters[position];
   if (!chapter) redirect(notice(projectId, '章节不存在'));
   if (!chapter.purpose.trim()) redirect(notice(projectId, '这一章还没有目的，先生成章节大纲'));
+  rejectIfLocked(projectId, context.chapterNodes[position]);
 
   const config = loadAiConfig();
   if (!config.apiKey) redirect(notice(projectId, '未配置 DEEPSEEK_API_KEY，无法生成节拍'));
@@ -454,4 +464,50 @@ export async function updateLedgerAction(formData: FormData): Promise<void> {
 
   revalidatePath(basePath(projectId));
   redirect(notice(projectId, `已记录 ${result.value.entries.length} 个角色的状态`));
+}
+
+/** 锁定 / 解锁：解锁必须带 confirm=yes，界面上是二次确认 */
+export async function toggleLockAction(formData: FormData): Promise<void> {
+  const projectId = String(formData.get('projectId') ?? '');
+  const chapterId = String(formData.get('chapterId') ?? '');
+  const intent = String(formData.get('intent') ?? '');
+  if (!projectId || !chapterId) redirect('/');
+
+  const db = getDb();
+  const node = getOutlineNode(db, chapterId);
+  if (!node) redirect(notice(projectId, '章节不存在'));
+
+  if (intent === 'lock') {
+    updateOutlineNode(db, chapterId, { status: 'locked' });
+    recordChange(db, {
+      projectId,
+      entityType: 'outline.chapter',
+      entityId: chapterId,
+      source: 'human',
+      before: { status: node.status },
+      after: { status: 'locked' },
+      note: '锁定',
+    });
+    revalidatePath(basePath(projectId));
+    redirect(notice(projectId, '已锁定'));
+  }
+
+  if (intent !== 'unlock') redirect(notice(projectId, '未知操作'));
+  if (!canUnlock(node)) redirect(notice(projectId, '这一章没有锁定'));
+  if (String(formData.get('confirm') ?? '') !== 'yes') {
+    redirect(notice(projectId, '解锁需要二次确认'));
+  }
+
+  updateOutlineNode(db, chapterId, { status: 'checked' });
+  recordChange(db, {
+    projectId,
+    entityType: 'outline.chapter',
+    entityId: chapterId,
+    source: 'human',
+    before: { status: 'locked' },
+    after: { status: 'checked' },
+    note: '解锁',
+  });
+  revalidatePath(basePath(projectId));
+  redirect(notice(projectId, '已解锁'));
 }
