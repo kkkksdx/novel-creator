@@ -28,6 +28,8 @@ export interface GatewayOptions {
   db?: AppDb;
   projectId?: string;
   now?: () => number;
+  /** 调用方中止信号（客户端断开时触发），与超时合并 */
+  signal?: AbortSignal;
 }
 
 export type AiErrorCode = 'NO_KEY' | 'TIMEOUT' | 'UPSTREAM' | 'EMPTY';
@@ -55,6 +57,8 @@ export function createGateway(options: GatewayOptions) {
     const model = request.tier === 'reasoner' ? options.config.reasonerModel : options.config.chatModel;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), options.config.timeoutMs);
+    const forwardAbort = () => controller.abort();
+    options.signal?.addEventListener('abort', forwardAbort);
     const startedAt = now();
     const inputHash = hashMessages(request.messages);
 
@@ -116,6 +120,7 @@ export function createGateway(options: GatewayOptions) {
       throw new AiError(isAbort ? 'TIMEOUT' : 'UPSTREAM', message);
     } finally {
       clearTimeout(timer);
+      options.signal?.removeEventListener('abort', forwardAbort);
     }
   }
 

@@ -12,16 +12,13 @@ import { getLedger, readLedger } from '@/server/db/repositories/state-ledgers';
 import { summarizeLedger } from '@/domain/state';
 import type { Beat } from '@/domain/schema';
 import { DraftPanel } from '@/components/draft-panel';
+import { ActionButton } from '@/components/action-button';
 import { Shortcuts } from '@/components/shortcuts';
 import {
   createChapterAction,
-  fixChapterAction,
-  generateBeatsAction,
   resolveFindingAction,
-  reviewChapterAction,
   saveChapterAction,
   toggleLockAction,
-  updateLedgerAction,
 } from './actions';
 
 export const dynamic = 'force-dynamic';
@@ -268,16 +265,13 @@ export default async function OutlinePage({
                             <div className="mb-3 rounded border border-neutral-800 p-2">
                               <div className="flex items-center justify-between">
                                 <span className="text-xs text-neutral-400">场景节拍 {beats.length}</span>
-                                <form action={generateBeatsAction}>
-                                  <input type="hidden" name="projectId" value={project.id} />
-                                  <input type="hidden" name="chapterId" value={node.id} />
-                                  <button
-                                    type="submit"
-                                    className="rounded border border-neutral-700 px-2 py-0.5 text-xs hover:border-neutral-500"
-                                  >
-                                    生成节拍
-                                  </button>
-                                </form>
+                                <ActionButton
+                                  projectId={project.id}
+                                  chapterId={node.id}
+                                  kind="beats"
+                                  label="生成节拍"
+                                  className="rounded border border-neutral-700 px-2 py-0.5 text-xs hover:border-neutral-500"
+                                />
                               </div>
                               {beats.length ? (
                                 <ol className="mt-2 space-y-1.5 text-xs text-neutral-400">
@@ -329,16 +323,13 @@ export default async function OutlinePage({
                                 <span className="text-xs text-neutral-400">
                                   审校意见 {open.length} 待处理 / {findings.length} 条
                                 </span>
-                                <form action={reviewChapterAction}>
-                                  <input type="hidden" name="projectId" value={project.id} />
-                                  <input type="hidden" name="chapterId" value={node.id} />
-                                  <button
-                                    type="submit"
-                                    className="rounded border border-neutral-700 px-2 py-0.5 text-xs hover:border-neutral-500"
-                                  >
-                                    {findings.length ? '重新审校' : '生成审校'}
-                                  </button>
-                                </form>
+                                <ActionButton
+                                  projectId={project.id}
+                                  chapterId={node.id}
+                                  kind="review"
+                                  label={findings.length ? '重新审校' : '生成审校'}
+                                  className="rounded border border-neutral-700 px-2 py-0.5 text-xs hover:border-neutral-500"
+                                />
                               </div>
 
                               {findings.length ? (
@@ -405,16 +396,13 @@ export default async function OutlinePage({
                             <div className="mb-3 rounded border border-neutral-800 p-2">
                               <div className="flex items-center justify-between">
                                 <span className="text-xs text-neutral-400">本章结束时状态</span>
-                                <form action={updateLedgerAction}>
-                                  <input type="hidden" name="projectId" value={project.id} />
-                                  <input type="hidden" name="chapterId" value={node.id} />
-                                  <button
-                                    type="submit"
-                                    className="rounded border border-neutral-700 px-2 py-0.5 text-xs hover:border-neutral-500"
-                                  >
-                                    {ledger ? '更新状态' : '回写状态'}
-                                  </button>
-                                </form>
+                                <ActionButton
+                                  projectId={project.id}
+                                  chapterId={node.id}
+                                  kind="ledger"
+                                  label={ledger ? '更新状态' : '回写状态'}
+                                  className="rounded border border-neutral-700 px-2 py-0.5 text-xs hover:border-neutral-500"
+                                />
                               </div>
                               {ledger ? (
                                 <div className="mt-2 space-y-1 text-xs text-neutral-400">
@@ -458,16 +446,13 @@ export default async function OutlinePage({
                               ))}
                             </ul>
                             {own.some((f) => f.field) ? (
-                              <form action={fixChapterAction} className="shrink-0">
-                                <input type="hidden" name="projectId" value={project.id} />
-                                <input type="hidden" name="chapterId" value={node.id} />
-                                <button
-                                  type="submit"
-                                  className="rounded border border-neutral-700 px-2 py-1 text-xs hover:border-neutral-500"
-                                >
-                                  一键修
-                                </button>
-                              </form>
+                              <ActionButton
+                                projectId={project.id}
+                                chapterId={node.id}
+                                kind="repair"
+                                label="一键修"
+                                className="shrink-0 rounded border border-neutral-700 px-2 py-1 text-xs hover:border-neutral-500"
+                              />
                             ) : null}
                           </div>
                         ) : null}
