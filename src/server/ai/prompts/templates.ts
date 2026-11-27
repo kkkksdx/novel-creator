@@ -333,6 +333,49 @@ export function criticPrompt(input: CriticInput): ChatMessage[] {
   ];
 }
 
+/* ------------------------------ 状态回写 ------------------------------ */
+
+export interface StateInput {
+  chapterIndex: number;
+  draftText: string;
+  knownCharacters: string;
+}
+
+export function statePrompt(input: StateInput): ChatMessage[] {
+  const system = '你是【连续性管家】。只输出 JSON 对象，不要解释，不要 Markdown 代码块。';
+
+  const user = render(
+    `【正文】第 {{chapterIndex}} 章
+{{draftText}}
+
+【已登记角色】
+{{knownCharacters}}
+
+【任务】
+抽取这一章结束时的世界状态，供后续章节保持一致。
+
+【硬性要求】
+1. 只记录正文里真的发生的变化，不推测、不补全。
+2. entries 覆盖本章出场的每个角色；character 必须使用已登记的名字，一个字都不能改。
+3. knows 写具体信息（如“巡逻队三天后会再来”），不要写“知道了真相”。
+4. holds 写具体物件，不要写“一些东西”。
+5. relations 只写发生实质变化的关系。
+6. worldFacts 写本章新确立的世界规则；openThreads 写悬而未决的线。
+7. 输出字段：chapterIndex / entries[{character,location,condition,knows,holds,relations[{with,change}]}] /
+   worldFacts[] / openThreads[]。`,
+    {
+      chapterIndex: input.chapterIndex,
+      draftText: input.draftText,
+      knownCharacters: input.knownCharacters || '（尚未登记角色）',
+    },
+  );
+
+  return [
+    { role: 'system', content: system },
+    { role: 'user', content: user },
+  ];
+}
+
 /* ------------------------------ 修复 ------------------------------ */
 
 export interface RepairInput {

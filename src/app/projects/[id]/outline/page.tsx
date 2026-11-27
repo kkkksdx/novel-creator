@@ -7,9 +7,19 @@ import type { RuleFinding } from '@/domain/rules';
 import { buildOutlineContext } from '@/server/outline/context';
 import { listBeats, toBeat } from '@/server/db/repositories/beats';
 import { listReviewFindings } from '@/server/db/repositories/review-findings';
+import { getLedger, readLedger } from '@/server/db/repositories/state-ledgers';
+import { summarizeLedger } from '@/domain/state';
 import type { Beat } from '@/domain/schema';
 import { DraftPanel } from '@/components/draft-panel';
-import { createChapterAction, fixChapterAction, generateBeatsAction, resolveFindingAction, reviewChapterAction, saveChapterAction } from './actions';
+import {
+  createChapterAction,
+  fixChapterAction,
+  generateBeatsAction,
+  resolveFindingAction,
+  reviewChapterAction,
+  saveChapterAction,
+  updateLedgerAction,
+} from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,6 +54,9 @@ export default async function OutlinePage({
   );
   const reviewByChapter = new Map(
     chapterNodes.map((node) => [node.id, listReviewFindings(db, node.id)]),
+  );
+  const ledgerByChapter = new Map(
+    chapterNodes.map((node) => [node.id, readLedger(getLedger(db, node.id))]),
   );
 
   const findings =
@@ -310,6 +323,46 @@ export default async function OutlinePage({
                               ) : (
                                 <p className="mt-2 text-xs text-neutral-600">
                                   还没有审校。先生成正文，再让编辑挑问题。
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })()}
+
+                        {(() => {
+                          const ledger = ledgerByChapter.get(node.id) ?? null;
+                          return (
+                            <div className="mb-3 rounded border border-neutral-800 p-2">
+                              <div className="flex items-center justify-between">
+                                <span className="text-xs text-neutral-400">本章结束时状态</span>
+                                <form action={updateLedgerAction}>
+                                  <input type="hidden" name="projectId" value={project.id} />
+                                  <input type="hidden" name="chapterId" value={node.id} />
+                                  <button
+                                    type="submit"
+                                    className="rounded border border-neutral-700 px-2 py-0.5 text-xs hover:border-neutral-500"
+                                  >
+                                    {ledger ? '更新状态' : '回写状态'}
+                                  </button>
+                                </form>
+                              </div>
+                              {ledger ? (
+                                <div className="mt-2 space-y-1 text-xs text-neutral-400">
+                                  <p>{summarizeLedger(ledger)}</p>
+                                  {ledger.worldFacts.length ? (
+                                    <p className="text-neutral-500">
+                                      新事实：{ledger.worldFacts.join('；')}
+                                    </p>
+                                  ) : null}
+                                  {ledger.openThreads.length ? (
+                                    <p className="text-neutral-500">
+                                      未结线：{ledger.openThreads.join('；')}
+                                    </p>
+                                  ) : null}
+                                </div>
+                              ) : (
+                                <p className="mt-2 text-xs text-neutral-600">
+                                  还没有记录。写完正文后回写，后续章节会以它为准。
                                 </p>
                               )}
                             </div>

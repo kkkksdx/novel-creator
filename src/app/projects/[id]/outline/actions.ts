@@ -17,6 +17,9 @@ import { replaceBeats } from '@/server/db/repositories/beats';
 import { replaceReviewFindings, setReviewStatus } from '@/server/db/repositories/review-findings';
 import { listBibleEntities } from '@/server/db/repositories/bible';
 import { generateReview } from '@/server/ai/roles/critic';
+import { generateLedger } from '@/server/ai/roles/continuity';
+import { replaceLedger } from '@/server/db/repositories/state-ledgers';
+import { summarizeLedger } from '@/domain/state';
 import { repairChapter } from '@/server/ai/repair';
 import { createGateway } from '@/server/ai/gateway';
 import { createDeepSeekTransport } from '@/server/ai/transport';
@@ -376,4 +379,79 @@ export async function resolveFindingAction(formData: FormData): Promise<void> {
   setReviewStatus(getDb(), findingId, status);
   revalidatePath(basePath(projectId));
   redirect(basePath(projectId));
+}
+
+/** 状态回写：抽本章结束时的世界状态，并与圣经核对 */
+export async function updateLedgerAction(formData: FormData): Promise<void> {
+  const projectId = String(formData.get('projectId') ?? '');
+  const chapterId = String(formData.get('chapterId') ?? '');
+  if (!projectId || !chapterId) redirect('/');
+
+  const db = getDb();
+  const context = buildOutlineContext(db, projectId);
+  if (!context) redirect('/');
+
+  const position = context.chapterNodes.findIndex((n) => n.id === chapterId);
+  const node = context.chapterNodes[position];
+  const chapter = context.chapters[position];
+  if (!node || !chapter) redirect(notice(projectId, '章节不存在'));
+
+  const payload = (node.payload ?? {}) as Record<string, unknown>;
+  const manuscript = (payload.manuscript ?? {}) as Record<string, unknown>;
+  const draftText = typeof manuscript.text === 'string' ? manuscript.text : '';
+  if (!draftText.trim()) redirect(notice(projectId, '这一章还没有正文，先生成正文'));
+
+  const config = loadAiConfig();
+  if (!config.apiKey) redirect(notice(projectId, '未配置 DEEPSEEK_API_KEY，无法回写状态'));
+
+  const estimate = estimateCostMicros(
+    [{ role: 'user', content: draftText }],
+    1_500,
+    config,
+  );
+
+  try {
+    assertBudget(db, projectId, BUDGET_PER_OUTLINE_MICROS, estimate);
+  } catch (error) {
+    redirect(notice(projectId, error instanceof Error ? error.message : '超出预算'));
+  }
+
+  const gateway = createGateway({
+    config,
+    transport: createDeepSeekTransport(config),
+    db,
+    projectId,
+  });
+
+  let result;
+  try {
+    result = await generateLedger(gateway.complete, {
+      chapterIndex: chapter.index,
+      draftText,
+      knownCharacters: context.characters.map((c) => c.name),
+    });
+  } catch (error) {
+    redirect(notice(projectId, `状态回写失败：${error instanceof Error ? error.message : String(error)}`));
+  }
+
+  if (!result.value) {
+    const why = result.issues.map((issue) => issue.message).join('；') || '模型没有给出可用状态';
+    redirect(notice(projectId, `状态回写失败：${why}`));
+  }
+
+  const saved = replaceLedger(db, projectId, chapterId, result.value);
+  if (!saved) redirect(notice(projectId, '状态结构不合法，未写入'));
+
+  recordChange(db, {
+    projectId,
+    entityType: 'outline.chapter',
+    entityId: chapterId,
+    source: 'agent',
+    before: { ledger: null },
+    after: { ledger: summarizeLedger(result.value) },
+    note: '状态回写',
+  });
+
+  revalidatePath(basePath(projectId));
+  redirect(notice(projectId, `已记录 ${result.value.entries.length} 个角色的状态`));
 }

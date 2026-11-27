@@ -6,6 +6,7 @@ import {
   draftPrompt,
   premisePrompt,
   repairPrompt,
+  statePrompt,
   type ArcInput,
   type BeatInput,
   type ChapterInput,
@@ -13,6 +14,7 @@ import {
   type DraftInput,
   type PremiseInput,
   type RepairInput,
+  type StateInput,
 } from './templates';
 import type { ChatMessage } from '../transport';
 
@@ -57,6 +59,11 @@ export const prompts = {
     version: 'critic/v1',
     build: criticPrompt,
   } satisfies PromptSpec<CriticInput>,
+  state: {
+    id: 'state',
+    version: 'state/v1',
+    build: statePrompt,
+  } satisfies PromptSpec<StateInput>,
   repair: {
     id: 'repair',
     version: 'repair/v1',
@@ -74,4 +81,5 @@ export type {
   DraftInput,
   PremiseInput,
   RepairInput,
+  StateInput,
 } from './templates';

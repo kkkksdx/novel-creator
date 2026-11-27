@@ -102,6 +102,27 @@ export const foreshadows = sqliteTable(
   (t) => [index('foreshadows_project_idx').on(t.projectId, t.status)],
 );
 
+/** 每章结束后的世界状态：谁在哪、知道什么、拿着什么、关系变了什么 */
+export const stateLedgers = sqliteTable(
+  'state_ledgers',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id),
+    chapterNodeId: text('chapter_node_id')
+      .notNull()
+      .references(() => outlineNodes.id),
+    payload: text('payload', { mode: 'json' })
+      .$type<Record<string, unknown>>()
+      .notNull(),
+    ...audited,
+  },
+  (t) => [index('state_ledgers_chapter_idx').on(t.chapterNodeId)],
+);
+
 /** 审校意见：按条跟踪，可忽略可标记已修 */
 export const reviewFindings = sqliteTable(
   'review_findings',
