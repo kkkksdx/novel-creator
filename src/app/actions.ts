@@ -1,0 +1,76 @@
+'use server';
+
+import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+import { getDb } from '@/server/db/client';
+import { createProject } from '@/server/db/repositories/projects';
+import { createOutlineNode } from '@/server/db/repositories/outline';
+import { appendRevision } from '@/server/db/repositories/revisions';
+
+const SeedForm = z.object({
+  title: z.string().trim().min(1, '书名不能为空').max(60, '书名太长'),
+  profile: z.enum(['webnovel', 'literary']),
+  genre: z.string().trim().max(40).default(''),
+  logline: z.string().trim().max(120).default(''),
+  protagonistWant: z.string().trim().max(200).default(''),
+  mainObstacle: z.string().trim().max(200).default(''),
+});
+
+export type SeedActionState = { error?: string };
+
+/**
+ * 新建项目：只落「草稿」，不做完整 Premise 校验。
+ * 草稿允许字段不全（DAT-04 的候选态），锁定前才跑 zod 与规则。
+ */
+export async function createProjectAction(
+  _prev: SeedActionState,
+  formData: FormData,
+): Promise<SeedActionState> {
+  const parsed = SeedForm.safeParse({
+    title: formData.get('title'),
+    profile: formData.get('profile'),
+    genre: formData.get('genre') ?? '',
+    logline: formData.get('logline') ?? '',
+    protagonistWant: formData.get('protagonistWant') ?? '',
+    mainObstacle: formData.get('mainObstacle') ?? '',
+  });
+
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? '表单不合法' };
+  }
+
+  const input = parsed.data;
+  const db = getDb();
+
+  const project = createProject(db, {
+    title: input.title,
+    profile: input.profile,
+    genre: input.genre,
+    targetWords: input.profile === 'webnovel' ? 300_000 : 120_000,
+  });
+
+  createOutlineNode(db, {
+    projectId: project.id,
+    level: 'premise',
+    sortIndex: 0,
+    payload: {
+      genre: input.genre,
+      logline: input.logline,
+      protagonistWant: input.protagonistWant,
+      mainObstacle: input.mainObstacle,
+      draft: true,
+    },
+  });
+
+  appendRevision(db, {
+    projectId: project.id,
+    entityType: 'project',
+    entityId: project.id,
+    source: 'human',
+    diff: { created: project.title },
+  });
+
+  revalidatePath('/');
+  redirect(`/projects/${project.id}`);
+}
