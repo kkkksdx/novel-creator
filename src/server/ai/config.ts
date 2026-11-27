@@ -44,3 +44,8 @@ export function computeCostMicros(
 
 export const BUDGET_PER_CHAPTER_MICROS = Math.round(0.3 * 1_000_000);
 export const BUDGET_PER_OUTLINE_MICROS = Math.round(1.0 * 1_000_000);
+
+/** 每日预算，供「今日花费」挂件显示余量；默认 2 元 */
+export function dailyBudgetMicros(env: NodeJS.ProcessEnv = process.env): number {
+  return Math.round(num(env.BUDGET_PER_DAY, 2.0) * 1_000_000);
+}

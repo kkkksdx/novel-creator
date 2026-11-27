@@ -42,6 +42,30 @@ export function sumCostMicros(db: AppDb, projectId: string): number {
   return Number(row?.total ?? 0);
 }
 
+/** 指定时间之后的花费（微元）与调用次数，用于「今日花费」挂件 */
+export function sumCostSince(
+  db: AppDb,
+  projectId: string,
+  since: Date,
+): { costMicros: number; calls: number } {
+  const rows = db
+    .select({ costMicros: runTraces.costMicros, createdAt: runTraces.createdAt })
+    .from(runTraces)
+    .where(eq(runTraces.projectId, projectId))
+    .all();
+
+  const threshold = since.getTime();
+  let costMicros = 0;
+  let calls = 0;
+  for (const row of rows) {
+    if (new Date(row.createdAt).getTime() >= threshold) {
+      costMicros += row.costMicros;
+      calls += 1;
+    }
+  }
+  return { costMicros, calls };
+}
+
 export interface RoleBreakdown {
   role: string;
   calls: number;

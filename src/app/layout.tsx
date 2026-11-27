@@ -1,6 +1,6 @@
 import './globals.css';
 import type { ReactNode } from 'react';
-import { DevIndicator } from '@/components/dev-indicator';
+import { BudgetBadge } from '@/components/budget-badge';
 import { Shortcuts } from '@/components/shortcuts';
 
 export const metadata = {
@@ -14,7 +14,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         {children}
         <Shortcuts />
-        <DevIndicator />
+        <BudgetBadge />
       </body>
     </html>
   );
