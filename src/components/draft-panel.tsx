@@ -33,8 +33,9 @@ export function DraftPanel({
   const [confirming, setConfirming] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
-  const words = countWords(text);
   const editing = editor !== null;
+  // 编辑态按草稿算，改字时字数跟着动；否则按已落库的正文算
+  const words = countWords(editing ? (editor ?? '') : text);
 
   async function save() {
     if (editor === null || saving) return;
