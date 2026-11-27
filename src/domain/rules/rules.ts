@@ -210,19 +210,29 @@ const R10: Rule = {
 
 const R11: Rule = {
   id: 'R11',
-  title: '章节序号必须从 1 连续',
+  title: '章节序号必须连续递增',
   severity: 'warn',
   profiles: 'all',
   run: ({ chapters }) => {
     const findings: RuleFinding[] = [];
-    chapters.forEach((c, i) => {
-      const expected = i + 1;
-      if (c.index !== expected) {
+    // 只检查相邻是否连续：局部上下文（例如生成第 3 章之后）不要求从 1 开始
+    for (let i = 1; i < chapters.length; i += 1) {
+      const prev = chapters[i - 1];
+      const current = chapters[i];
+      if (!prev || !current) continue;
+      if (current.index !== prev.index + 1) {
         findings.push(
-          at('R11', c, `第 ${i + 1} 个位置上的章节序号是 ${c.index}，期望 ${expected}`, 'index', undefined, 'warn'),
+          at(
+            'R11',
+            current,
+            `第 ${current.index} 章前是第 ${prev.index} 章，序号不连续`,
+            'index',
+            undefined,
+            'warn',
+          ),
         );
       }
-    });
+    }
     return findings;
   },
 };
