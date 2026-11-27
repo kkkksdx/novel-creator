@@ -44,6 +44,21 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         <span className="text-xs text-neutral-600">v{project.version}</span>
       </header>
 
+      <div className="mt-3 flex gap-3">
+        <a
+          href={`/api/export/${project.id}`}
+          className="rounded border border-neutral-700 px-3 py-1 text-xs text-neutral-300 hover:border-neutral-500"
+        >
+          导出整本 Markdown
+        </a>
+        <Link
+          href={`/projects/${project.id}/cost`}
+          className="rounded border border-neutral-800 px-3 py-1 text-xs text-neutral-500 hover:border-neutral-600"
+        >
+          查看花费
+        </Link>
+      </div>
+
       <section className="mt-8 rounded-lg border border-neutral-800 p-4">
         <h2 className="text-sm font-medium text-neutral-300">种子草稿</h2>
         {premiseNode ? (
