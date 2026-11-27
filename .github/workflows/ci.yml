@@ -12,14 +12,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11
-
+      # 先装 Node 24：pnpm 11 需要较新的 Node，
+      # 用 pnpm/action-setup 会在 runner 自带的 Node 20 上装而失败。
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: pnpm
+
+      - name: 安装 pnpm
+        run: npm install -g pnpm@11
 
       - name: 安装依赖
         run: pnpm install --frozen-lockfile
