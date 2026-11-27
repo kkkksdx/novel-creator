@@ -4,7 +4,20 @@
 
 ## 状态
 
-设计完成，开发进行中。当前进度见 [开发计划](docs/开发计划.md) §6。
+M0–M4 的功能开发已完成，**175 条测试全绿**。唯一未完成的是真实模型联调：`DEEPSEEK_API_KEY` 尚未配置，所有生成链路目前只有假模型验证。
+
+详见 [开发计划](docs/开发计划.md) 的进度表与断点说明。
+
+## 能做什么
+
+| 模块 | 能力 |
+|---|---|
+| 立项 | 选题材档位（网文 / 文学向）→ 10 套模板 → 三问落种子草稿 |
+| 故事圣经 | 人物、世界观、术语、文风的增删改查 |
+| 大纲 | 章节增删改、15 条确定性规则校验、按需查重 |
+| 写作 | 场景节拍 → 流式正文 → 审校意见 → 状态回写 → 锁定 |
+| 一致性 | 改设定后查影响面（关键词 + 语义混合召回） |
+| 治理 | 版本历史与回滚、成本面板、整本 Markdown 导出 |
 
 ## 文档
 
@@ -12,7 +25,7 @@
 |---|---|
 | [应用创作约定](docs/应用创作约定.md) | 编号化的硬约束，**冲突时以它为准** |
 | [应用大纲](docs/应用大纲.md) | 产品定位、数据模型、Agent 分工、里程碑 |
-| [大纲模块设计](docs/大纲模块设计.md) | M1 的 schema、R01–R15、提示词骨架 |
+| [大纲模块设计](docs/大纲模块设计.md) | schema、R01–R15、提示词骨架 |
 | [技术栈](docs/技术栈.md) | 包与版本、必改配置、实测记录 |
 | [开发计划](docs/开发计划.md) | 任务清单、交接协议、进度 |
 
@@ -21,23 +34,37 @@
 ```bash
 pnpm install
 cp .env.example .env.local   # 填 DEEPSEEK_API_KEY
+pnpm db:migrate              # 建库
 pnpm dev                     # http://localhost:3000
 ```
+
+首次运行 embedding 会从 `hf-mirror.com` 下载模型（约 24MB）到 `data/models`，之后离线可用。
 
 ## 常用命令
 
 ```bash
-pnpm test        # 单元测试
-pnpm typecheck   # 类型检查
-pnpm lint        # 静态检查
-pnpm build       # 生产构建
+pnpm test          # 单元测试（175 条，不联网）
+pnpm typecheck     # 类型检查
+pnpm lint          # 静态检查
+pnpm build         # 生产构建
+pnpm db:generate   # 生成迁移
+pnpm db:migrate    # 执行迁移
+pnpm bench:embed   # embedding 基准
 ```
 
 ## 目录
 
 ```
-src/app/       Next.js 路由
-src/domain/    纯逻辑：schema 与校验器（零 IO）
-src/server/    数据库、模型网关、编排
+src/app/       Next.js 路由与 server actions
+src/domain/    纯逻辑：schema、校验规则（零 IO）
+src/server/    数据库、模型网关、检索、编排
+src/components/ 客户端组件
 docs/          设计与约定
+data/          运行时数据（SQLite 与模型缓存，不进版本库）
 ```
+
+## 已知缺口
+
+- **生成链路未经真实模型验证**：DeepSeek 的 JSON 稳定性、修复循环收敛率、真实成本都还是未知数。
+- **非流式 AI 动作不可中断**：生成节拍 / 审校 / 状态回写 / 一键修走 server action，前端无法中止，只有 120 秒超时兜底。流式正文可以中断。
+- 修改设定后的影响面提示是「查看」而非「强制」，不会阻断保存。
