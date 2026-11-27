@@ -183,6 +183,16 @@ describe('R13 重复检测', () => {
   it('没有相似度函数时跳过', () => {
     expect(has(baseCtx(), 'R13')).toBe(false);
   });
+
+  it('默认阈值 0.80：轻微相似不报，高度相似才报', () => {
+    expect(has(baseCtx({ similarity: () => 0.7 }), 'R13')).toBe(false);
+    expect(has(baseCtx({ similarity: () => 0.85 }), 'R13')).toBe(true);
+  });
+
+  it('阈值可被上下文覆盖', () => {
+    const strict = baseCtx({ similarity: () => 0.7, duplicateThreshold: 0.65 });
+    expect(has(strict, 'R13')).toBe(true);
+  });
 });
 
 describe('R14 / R15 量与预算', () => {

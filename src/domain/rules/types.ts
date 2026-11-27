@@ -39,6 +39,8 @@ export interface RuleContext {
   glossary?: string[];
   /** 注入的相似度函数（T3.4 接本地 embedding）；缺失时 R13 跳过 */
   similarity?: (a: string, b: string) => number;
+  /** R13 判重阈值；不传用 thresholds.ts 里的实测值 */
+  duplicateThreshold?: number;
 }
 
 export interface Rule {

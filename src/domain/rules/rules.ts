@@ -1,5 +1,6 @@
 import type { Chapter } from '../schema';
 import type { Rule, RuleContext, RuleFinding, Severity } from './types';
+import { R13_DUPLICATE_THRESHOLD } from './thresholds';
 
 /** 连续区间判定：返回满足条件的起始下标 */
 function runs<T>(items: T[], predicate: (item: T) => boolean, minLength: number): number[] {
@@ -276,15 +277,16 @@ const R13: Rule = {
   title: '相邻章疑似重复',
   severity: 'warn',
   profiles: 'all',
-  run: ({ chapters, similarity }) => {
+  run: ({ chapters, similarity, duplicateThreshold }) => {
     if (!similarity) return [];
+    const threshold = duplicateThreshold ?? R13_DUPLICATE_THRESHOLD;
     const findings: RuleFinding[] = [];
     for (let i = 0; i < chapters.length - 1; i += 1) {
       const a = chapters[i];
       const b = chapters[i + 1];
       if (!a || !b) continue;
       const score = similarity(a.purpose, b.purpose);
-      if (score > 0.9) {
+      if (score > threshold) {
         findings.push({
           ruleId: 'R13',
           severity: 'warn',

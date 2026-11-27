@@ -5,6 +5,7 @@ import { runRules } from '@/domain/rules';
 import { groupByChapter, sortFindings, summarize } from '@/domain/rules/report';
 import type { RuleFinding } from '@/domain/rules';
 import { buildOutlineContext } from '@/server/outline/context';
+import { embedTexts, cosine } from '@/server/ai/embedding';
 import { listBeats, toBeat } from '@/server/db/repositories/beats';
 import { listReviewFindings } from '@/server/db/repositories/review-findings';
 import { getLedger, readLedger } from '@/server/db/repositories/state-ledgers';
@@ -36,10 +37,11 @@ export default async function OutlinePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; msg?: string }>;
+  searchParams: Promise<{ error?: string; msg?: string; dup?: string }>;
 }) {
   const { id } = await params;
-  const { error, msg } = await searchParams;
+  const { error, msg, dup } = await searchParams;
+  const searchParams_dup = dup ?? '';
   const db = getDb();
   const context = buildOutlineContext(db, id);
   if (!context) notFound();
@@ -60,6 +62,21 @@ export default async function OutlinePage({
     chapterNodes.map((node) => [node.id, readLedger(getLedger(db, node.id))]),
   );
 
+  const dupMode = searchParams_dup === '1';
+
+  // 查重模式才跑 embedding，避免每次打开页面都加载模型
+  let similarity: ((a: string, b: string) => number) | undefined;
+  if (dupMode && chapters.length > 1) {
+    const vectors = await embedTexts(chapters.map((chapter) => chapter.purpose));
+    const indexOf = new Map(chapters.map((chapter, i) => [chapter.purpose, i]));
+    similarity = (a, b) => {
+      const ia = indexOf.get(a);
+      const ib = indexOf.get(b);
+      if (ia === undefined || ib === undefined) return 0;
+      return cosine(vectors[ia]!, vectors[ib]!);
+    };
+  }
+
   const findings =
     premise && chapters.length
       ? sortFindings(
@@ -67,9 +84,10 @@ export default async function OutlinePage({
             profile: premise.profile,
             premise,
             chapters,
-            foreshadows: [],
+            foreshadows: context.foreshadows,
             characters,
             glossary,
+            similarity,
           }),
         )
       : [];
@@ -130,6 +148,12 @@ export default async function OutlinePage({
               <span className="text-amber-400">{summary.warns} 警</span>
               <span className="text-neutral-500">{summary.infos} 提示</span>
             </div>
+            <Link
+              href={`/projects/${project.id}/outline${dupMode ? '' : '?dup=1'}`}
+              className="mt-2 inline-block text-xs text-sky-400 hover:text-sky-300"
+            >
+              {dupMode ? '关闭查重' : '检查章节重复'}
+            </Link>
             {topIssues.length ? (
               <ul className="mt-3 space-y-2 text-xs text-neutral-400">
                 {topIssues.map((f, i) => (
