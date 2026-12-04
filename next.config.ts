@@ -12,6 +12,16 @@ const config: NextConfig = {
   // 页面就成了裸 HTML（样式丢失、客户端组件不启动）。
   // 这里把两个写法都放行，免得换个地址就白屏一次。
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
+
+  experimental: {
+    serverActions: {
+      // Server Action 另有一道 CSRF 检查：Origin 的 host 必须等于 x-forwarded-host。
+      // 本地用 127.0.0.1 打开时，浏览器可能只发 `http://127.0.0.1`（不带端口），
+      // 与 `127.0.0.1:3000` 对不上，动作被当成攻击拒掉（报 "Invalid Server Actions request."）。
+      // 单机单用户应用没有鉴权可保护，把这几个本地 host 列入白名单是安全的。
+      allowedOrigins: ['127.0.0.1', '127.0.0.1:3000', 'localhost', 'localhost:3000'],
+    },
+  },
 };
 
 export default config;
