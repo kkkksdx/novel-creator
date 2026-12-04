@@ -7,6 +7,7 @@ import { getDb } from '@/server/db/client';
 import { createProject } from '@/server/db/repositories/projects';
 import { createOutlineNode } from '@/server/db/repositories/outline';
 import { recordChange } from '@/server/revisions/record';
+import { deleteProject, restoreProject } from '@/server/projects/lifecycle';
 
 const SeedForm = z.object({
   title: z.string().trim().min(1, '书名不能为空').max(60, '书名太长'),
@@ -77,4 +78,31 @@ export async function createProjectAction(
 
   revalidatePath('/');
   redirect(`/projects/${project.id}`);
+}
+
+/** 删除项目：书名对不上就拒绝；删除前先备份（见 lifecycle.deleteProject） */
+export async function deleteProjectAction(formData: FormData): Promise<void> {
+  const projectId = String(formData.get('projectId') ?? '');
+  const title = String(formData.get('title') ?? '');
+  if (!projectId) redirect('/');
+
+  const result = deleteProject(getDb(), projectId, { expectedTitle: title });
+  if (!result.ok) {
+    redirect(`/projects/${projectId}?error=${encodeURIComponent(result.message)}`);
+  }
+
+  revalidatePath('/');
+  revalidatePath(`/projects/${projectId}`);
+  redirect(`/?msg=${encodeURIComponent(result.message)}`);
+}
+
+/** 从回收站恢复：只清 deleted_at，子记录原样保留 */
+export async function restoreProjectAction(formData: FormData): Promise<void> {
+  const projectId = String(formData.get('projectId') ?? '');
+  if (!projectId) redirect('/');
+
+  const result = restoreProject(getDb(), projectId);
+  revalidatePath('/');
+  revalidatePath(`/projects/${projectId}`);
+  redirect(`/?msg=${encodeURIComponent(result.message)}`);
 }

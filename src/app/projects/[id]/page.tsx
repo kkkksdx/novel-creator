@@ -4,6 +4,8 @@ import { getDb } from '@/server/db/client';
 import { getProject } from '@/server/db/repositories/projects';
 import { listOutlineNodes } from '@/server/db/repositories/outline';
 import { listBibleEntities } from '@/server/db/repositories/bible';
+import { projectImpact } from '@/server/projects/lifecycle';
+import { deleteProjectAction } from '@/app/actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,8 +16,15 @@ const sections = [
   { key: 'cost', label: '成本面板', hint: '调用量与花费' },
 ] as const;
 
-export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ProjectPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
   const { id } = await params;
+  const { error } = await searchParams;
   const db = getDb();
   const project = getProject(db, id);
   if (!project) notFound();
@@ -23,6 +32,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const premiseNode = listOutlineNodes(db, project.id, 'premise')[0];
   const characters = listBibleEntities(db, project.id, 'character');
   const chapters = listOutlineNodes(db, project.id, 'chapter');
+  const impact = projectImpact(db, project.id);
 
   const premise = (premiseNode?.payload ?? {}) as Record<string, unknown>;
 
@@ -96,6 +106,39 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       <section className="mt-6 flex gap-6 text-xs text-neutral-500">
         <span>角色 {characters.length}</span>
         <span>章节 {chapters.length}</span>
+      </section>
+
+      {error ? (
+        <p className="mt-6 rounded-md border border-red-900/60 bg-red-950/20 px-3 py-2 text-sm text-red-300">
+          {error}
+        </p>
+      ) : null}
+
+      <section className="mt-10 rounded-lg border border-red-900/50 p-4">
+        <h2 className="text-sm font-medium text-red-400">删除项目</h2>
+        <p className="mt-1 text-xs leading-6 text-neutral-500">
+          将带走 {impact.chapters} 章、{impact.words.toLocaleString('zh-CN')} 字、
+          {impact.bibleEntries} 条设定、{impact.revisions} 条历史记录。
+          删除前会自动导出一份 Markdown 备份到 <span className="mono">data/backups/</span>，
+          删完可以在首页「已删除」里恢复。
+        </p>
+
+        <form action={deleteProjectAction} className="mt-3 flex flex-wrap items-center gap-2">
+          <input type="hidden" name="projectId" value={project.id} />
+          <input
+            name="title"
+            placeholder={`输入书名「${project.title}」确认`}
+            autoComplete="off"
+            className="w-64 rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-sm text-neutral-200 outline-none focus:border-neutral-500"
+          />
+          <button
+            type="submit"
+            className="rounded border border-red-900 px-3 py-1 text-xs text-red-400 hover:border-red-700 hover:text-red-300"
+          >
+            删除项目
+          </button>
+          <span className="text-[11px] text-neutral-600">书名不对不会删</span>
+        </form>
       </section>
 
     </main>

@@ -36,3 +36,5 @@ Thumbs.db
 npm-debug.log*
 # 运行日志由 logger 写到 data/logs（data/ 已整体忽略），这里再兜一层
 data/logs/
+# 删除项目前的自动备份
+data/backups/

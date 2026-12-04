@@ -1,4 +1,4 @@
-import { desc, eq, isNull, sql } from 'drizzle-orm';
+import { desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { AppDb } from '../client';
 import { projects, type NewProject, type Project } from '../schema';
 
@@ -48,6 +48,28 @@ export function softDeleteProject(db: AppDb, id: string): void {
   db.update(projects)
     .set({
       deletedAt: new Date(),
+      version: sql`${projects.version} + 1`,
+      updatedAt: new Date(),
+    })
+    .where(eq(projects.id, id))
+    .run();
+}
+
+/** 回收站：已软删除的项目，最近删的在前 */
+export function listDeletedProjects(db: AppDb): Project[] {
+  return db
+    .select()
+    .from(projects)
+    .where(isNotNull(projects.deletedAt))
+    .orderBy(desc(projects.deletedAt))
+    .all();
+}
+
+/** 从回收站恢复：把 deleted_at 清空即可，子记录一条都没动过 */
+export function restoreProjectRow(db: AppDb, id: string): void {
+  db.update(projects)
+    .set({
+      deletedAt: null,
       version: sql`${projects.version} + 1`,
       updatedAt: new Date(),
     })
