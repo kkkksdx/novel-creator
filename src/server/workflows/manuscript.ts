@@ -3,6 +3,7 @@ import { getOutlineNode, updateOutlineNode } from '@/server/db/repositories/outl
 import { recordChange } from '@/server/revisions/record';
 import { indexChapter, type EmbedFn } from '@/server/retrieval/indexer';
 import { generationBlocked } from '@/server/outline/lock';
+import { logger } from '@/server/logging/logger';
 import { countWords, normalizeManuscript } from '@/lib/manuscript';
 
 export interface SaveManuscriptResult {
@@ -61,6 +62,7 @@ export async function saveManuscript(
     await indexChapter(db, projectId, chapterId, indexable, options.embed);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
+    logger.warn('manuscript.reindex.failed', { projectId, chapterId, words, err: error });
     return { ok: true, message: `已保存 ${words} 字，但索引重建失败：${reason}`, words, indexed: false };
   }
 

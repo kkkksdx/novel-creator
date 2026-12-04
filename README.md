@@ -45,6 +45,8 @@ pnpm dev                     # http://localhost:3000
 
 首次运行 embedding 会从 `hf-mirror.com` 下载模型（约 24MB）到 `data/models`，之后离线可用。
 
+运行日志写在 `data/logs/app-YYYY-MM-DD.jsonl`（一行一个 JSON，保留 14 天），也可以在应用内打开 `/logs` 查看与筛选。可用环境变量调整：`LOG_LEVEL`（默认 `info`）、`LOG_KEEP_DAYS`（默认 `14`）、`LOG_DIR`、`LOG_ENABLED=false` 关闭。
+
 ## 常用命令
 
 ```bash

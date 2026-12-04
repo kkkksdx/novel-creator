@@ -18,6 +18,7 @@ import { createDeepSeekTransport } from '@/server/ai/transport';
 import { BUDGET_PER_OUTLINE_MICROS, loadAiConfig } from '@/server/ai/config';
 import { assertBudget, estimateCostMicros } from '@/server/ai/budget';
 import { summarizeLedger } from '@/domain/state';
+import { logError, logger } from '@/server/logging/logger';
 
 export type ChapterActionKind = 'beats' | 'review' | 'ledger' | 'repair';
 
@@ -95,6 +96,7 @@ export async function runChapterAction(
     try {
       assertBudget(db, projectId, BUDGET_PER_OUTLINE_MICROS, estimate);
     } catch (error) {
+      logger.warn('budget.rejected', { projectId, chapterId, kind, err: error });
       return { ok: false, message: error instanceof Error ? error.message : '超出预算' };
     }
 
@@ -221,7 +223,11 @@ export async function runChapterAction(
     }
   } catch (error) {
     const aborted = error instanceof Error && (error.name === 'AbortError' || error.message.includes('aborted'));
-    if (aborted) return { ok: false, message: '已中止' };
+    if (aborted) {
+      logger.info('chapter-action.aborted', { kind, projectId, chapterId });
+      return { ok: false, message: '已中止' };
+    }
+    logError('chapter-action.failed', error, { kind, projectId, chapterId });
     return { ok: false, message: `模型调用失败：${error instanceof Error ? error.message : String(error)}` };
   }
 

@@ -11,6 +11,7 @@ import { estimateTokens } from '@/server/ai/budget';
 import { appendTrace } from '@/server/db/repositories/traces';
 import { prompts } from '@/server/ai/prompts';
 import { streamChat } from '@/server/ai/stream';
+import { logError, logger } from '@/server/logging/logger';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -134,8 +135,14 @@ export async function POST(request: Request): Promise<Response> {
         });
 
         send(controller, { done: true, words });
+        logger.info('draft.done', { projectId, chapterId, words, durationMs: Date.now() - startedAt });
         controller.close();
       } catch (error) {
+        logError('draft.failed', error, {
+          projectId,
+          chapterId,
+          durationMs: Date.now() - startedAt,
+        });
         send(controller, { error: error instanceof Error ? error.message : String(error) });
         controller.close();
       }

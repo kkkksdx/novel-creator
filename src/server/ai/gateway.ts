@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { AppDb } from '@/server/db/client';
 import { appendTrace } from '@/server/db/repositories/traces';
+import { logError } from '@/server/logging/logger';
 import { computeCostMicros, type AiConfig } from './config';
 import type { ChatMessage, Transport, TransportResponse } from './transport';
 
@@ -122,6 +123,15 @@ export function createGateway(options: GatewayOptions) {
           : String(error);
 
       trace({ ok: false, error: message });
+      logError('ai.call.failed', error, {
+        role: request.role,
+        model,
+        durationMs: now() - startedAt,
+        code: error instanceof AiError ? error.code : isAbort ? 'ABORT' : 'UNKNOWN',
+        // 只记条数与字数，不记内容
+        messages: request.messages.length,
+        promptChars: request.messages.reduce((sum, item) => sum + item.content.length, 0),
+      });
 
       if (error instanceof AiError) throw error;
       throw new AiError(isAbort ? 'TIMEOUT' : 'UPSTREAM', message);

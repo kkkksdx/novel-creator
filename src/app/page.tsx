@@ -18,6 +18,9 @@ export default function HomePage() {
           <Link href="/settings" className="text-xs text-neutral-500 hover:text-neutral-300">
             设置
           </Link>
+          <Link href="/logs" className="text-xs text-neutral-500 hover:text-neutral-300">
+            日志
+          </Link>
           <a
             href="/intro.html"
             target="_blank"

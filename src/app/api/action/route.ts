@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { getDb } from '@/server/db/client';
+import { logError } from '@/server/logging/logger';
 import {
   ACTION_LABEL,
   runChapterAction,
@@ -53,6 +54,7 @@ export async function POST(request: Request): Promise<Response> {
           send(controller, { type: 'done', ok: result.ok, message: result.message });
         }
       } catch (error) {
+        logError('action.stream.failed', error, { projectId, chapterId, kind });
         send(controller, {
           type: 'error',
           message: error instanceof Error ? error.message : String(error),
