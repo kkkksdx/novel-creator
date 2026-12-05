@@ -1,6 +1,6 @@
 import type { AppDb } from '@/server/db/client';
 import type { Project } from '@/server/db/schema';
-import { getProject } from '@/server/db/repositories/projects';
+import { getProject, getProjectAnyState } from '@/server/db/repositories/projects';
 import { listOutlineNodes } from '@/server/db/repositories/outline';
 import { listBibleEntities } from '@/server/db/repositories/bible';
 import { listForeshadows } from '@/server/db/repositories/foreshadows';
@@ -21,8 +21,15 @@ export interface OutlineContextData {
 }
 
 /** 页面与修复动作共用同一套装配，避免两处口径不一致 */
-export function buildOutlineContext(db: AppDb, projectId: string): OutlineContextData | null {
-  const project = getProject(db, projectId);
+export function buildOutlineContext(
+  db: AppDb,
+  projectId: string,
+  options: { includeDeleted?: boolean } = {},
+): OutlineContextData | null {
+  // 回收站里的项目也要能装配：删除前的备份、彻底删除前的最后一次备份都走这里
+  const project = options.includeDeleted
+    ? getProjectAnyState(db, projectId)
+    : getProject(db, projectId);
   if (!project) return null;
 
   const premiseNode = listOutlineNodes(db, project.id, 'premise')[0];

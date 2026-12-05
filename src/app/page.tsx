@@ -1,16 +1,16 @@
 import Link from 'next/link';
 import { getDb } from '@/server/db/client';
 import { listDeletedProjects, listProjects } from '@/server/db/repositories/projects';
-import { restoreProjectAction } from '@/app/actions';
+import { purgeProjectAction, restoreProjectAction } from '@/app/actions';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ msg?: string }>;
+  searchParams: Promise<{ msg?: string; error?: string }>;
 }) {
-  const { msg } = await searchParams;
+  const { msg, error } = await searchParams;
   const db = getDb();
   const projects = listProjects(db);
   const deleted = listDeletedProjects(db);
@@ -52,6 +52,12 @@ export default async function HomePage({
         </p>
       ) : null}
 
+      {error ? (
+        <p className="mt-6 rounded-md border border-red-900/60 bg-red-950/20 px-3 py-2 text-sm text-red-300">
+          {error}
+        </p>
+      ) : null}
+
       <section className="mt-8">
         {projects.length === 0 ? (
           <div className="rounded-lg border border-dashed border-neutral-800 px-6 py-12 text-center">
@@ -89,27 +95,60 @@ export default async function HomePage({
             <summary className="cursor-pointer text-xs text-neutral-500 hover:text-neutral-300">
               已删除（{deleted.length}）
             </summary>
-            <p className="mt-2 text-[11px] text-neutral-600">
-              删掉的稿子和设定都还在库里，恢复后一条不少。
+            <p className="mt-2 text-[11px] leading-5 text-neutral-600">
+              删掉的稿子和设定都还在库里，恢复后一条不少。<br />
+              「彻底删除」会把这个项目的章节、正文、设定、伏笔、审校意见、状态账本、版本历史、索引全部清掉，
+              <span className="text-neutral-400">不可恢复</span>；清之前会再导出一份 Markdown 备份。
             </p>
             <ul className="mt-2 divide-y divide-neutral-800 rounded-lg border border-neutral-800">
               {deleted.map((project) => (
-                <li key={project.id} className="flex items-center justify-between px-4 py-2">
-                  <span className="flex items-center gap-3">
-                    <span className="text-sm text-neutral-400 line-through">{project.title}</span>
-                    <span className="text-[11px] text-neutral-600">
-                      {project.deletedAt ? new Date(project.deletedAt).toLocaleString('zh-CN') : ''}
+                <li key={project.id} className="px-4 py-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span className="truncate text-sm text-neutral-400 line-through">
+                        {project.title}
+                      </span>
+                      <span className="shrink-0 text-[11px] text-neutral-600">
+                        {project.deletedAt ? new Date(project.deletedAt).toLocaleString('zh-CN') : ''}
+                      </span>
                     </span>
-                  </span>
-                  <form action={restoreProjectAction}>
-                    <input type="hidden" name="projectId" value={project.id} />
-                    <button
-                      type="submit"
-                      className="rounded border border-neutral-700 px-2 py-0.5 text-xs text-neutral-300 hover:border-neutral-500"
-                    >
-                      恢复
-                    </button>
-                  </form>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                      <form action={restoreProjectAction}>
+                        <input type="hidden" name="projectId" value={project.id} />
+                        <button
+                          type="submit"
+                          className="rounded border border-neutral-700 px-2 py-0.5 text-xs text-neutral-300 hover:border-neutral-500"
+                        >
+                          恢复
+                        </button>
+                      </form>
+
+                      <details>
+                        <summary className="cursor-pointer list-none rounded border border-neutral-800 px-2 py-0.5 text-xs text-neutral-500 hover:border-red-900 hover:text-red-400">
+                          彻底删除
+                        </summary>
+                        <form
+                          action={purgeProjectAction}
+                          className="mt-2 flex items-center justify-end gap-2"
+                        >
+                          <input type="hidden" name="projectId" value={project.id} />
+                          <input
+                            name="title"
+                            placeholder={`输入「${project.title}」确认`}
+                            autoComplete="off"
+                            className="w-48 rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs text-neutral-200 outline-none focus:border-neutral-500"
+                          />
+                          <button
+                            type="submit"
+                            className="rounded border border-red-900 px-2 py-1 text-xs text-red-400 hover:border-red-700 hover:text-red-300"
+                          >
+                            永久删除
+                          </button>
+                        </form>
+                      </details>
+                    </div>
+                  </div>
                 </li>
               ))}
             </ul>

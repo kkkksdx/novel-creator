@@ -7,7 +7,7 @@ import { getDb } from '@/server/db/client';
 import { createProject } from '@/server/db/repositories/projects';
 import { createOutlineNode } from '@/server/db/repositories/outline';
 import { recordChange } from '@/server/revisions/record';
-import { deleteProject, restoreProject } from '@/server/projects/lifecycle';
+import { deleteProject, purgeProject, restoreProject } from '@/server/projects/lifecycle';
 
 const SeedForm = z.object({
   title: z.string().trim().min(1, '书名不能为空').max(60, '书名太长'),
@@ -104,5 +104,18 @@ export async function restoreProjectAction(formData: FormData): Promise<void> {
   const result = restoreProject(getDb(), projectId);
   revalidatePath('/');
   revalidatePath(`/projects/${projectId}`);
+  redirect(`/?msg=${encodeURIComponent(result.message)}`);
+}
+
+/** 彻底删除：物理清空，不可恢复；仍要先备份一次 */
+export async function purgeProjectAction(formData: FormData): Promise<void> {
+  const projectId = String(formData.get('projectId') ?? '');
+  const title = String(formData.get('title') ?? '');
+  if (!projectId) redirect('/');
+
+  const result = purgeProject(getDb(), projectId, { expectedTitle: title });
+  if (!result.ok) redirect(`/?error=${encodeURIComponent(result.message)}`);
+
+  revalidatePath('/');
   redirect(`/?msg=${encodeURIComponent(result.message)}`);
 }

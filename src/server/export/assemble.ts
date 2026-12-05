@@ -15,8 +15,12 @@ const entries = (rows: Array<{ name: string; payload: unknown }>): ExportBibleEn
  * 把一本书装配成导出所需的形状：导出接口与删除前的自动备份共用，
  * 避免两处各拼一份、哪天字段变了只改了一边。
  */
-export function buildExportInput(db: AppDb, projectId: string): ExportInput | null {
-  const context = buildOutlineContext(db, projectId);
+export function buildExportInput(
+  db: AppDb,
+  projectId: string,
+  options: { includeDeleted?: boolean } = {},
+): ExportInput | null {
+  const context = buildOutlineContext(db, projectId, options);
   if (!context) return null;
 
   const chapters = context.chapterNodes.map((node, index) => {

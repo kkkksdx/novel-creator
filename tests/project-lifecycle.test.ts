@@ -2,13 +2,29 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
 import type { AppDb } from '@/server/db/client';
+import { bibleEntities, outlineNodes } from '@/server/db/schema';
 import { createTestDb } from './helpers/db';
-import { createProject, getProject, listDeletedProjects, listProjects } from '@/server/db/repositories/projects';
+import {
+  createProject,
+  getProject,
+  getProjectAnyState,
+  listDeletedProjects,
+  listProjects,
+} from '@/server/db/repositories/projects';
 import { createOutlineNode } from '@/server/db/repositories/outline';
 import { createBibleEntity } from '@/server/db/repositories/bible';
 import { listProjectRevisions } from '@/server/db/repositories/revisions';
-import { deleteProject, projectImpact, restoreProject, writeProjectBackup } from '@/server/projects/lifecycle';
+import { searchKeyword } from '@/server/retrieval/fts';
+import { storeChunks } from '@/server/retrieval/indexer';
+import {
+  deleteProject,
+  projectImpact,
+  purgeProject,
+  restoreProject,
+  writeProjectBackup,
+} from '@/server/projects/lifecycle';
 
 let db: AppDb;
 let projectId: string;
@@ -154,5 +170,80 @@ describe('恢复项目', () => {
     const result = restoreProject(db, projectId);
     expect(result.ok).toBe(false);
     expect(result.message).toContain('回收站');
+  });
+});
+
+describe('彻底删除', () => {
+  it('没先删除的项目不许直接彻底删除', () => {
+    const result = purgeProject(db, projectId, { expectedTitle: '末世守书人', backupDir: backups });
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain('还在使用中');
+    expect(getProject(db, projectId)).toBeTruthy();
+  });
+
+  it('书名不一致就拒绝，数据原封不动', () => {
+    deleteProject(db, projectId, { expectedTitle: '末世守书人', backupDir: backups });
+    const result = purgeProject(db, projectId, { expectedTitle: '末世守书', backupDir: backups });
+
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain('书名不一致');
+    expect(listDeletedProjects(db).map((item) => item.id)).toContain(projectId);
+  });
+
+  it('书名正确则物理清空：项目与所有子记录都不在了', () => {
+    deleteProject(db, projectId, { expectedTitle: '末世守书人', backupDir: backups });
+    const result = purgeProject(db, projectId, { expectedTitle: '末世守书人', backupDir: backups });
+
+    expect(result.ok).toBe(true);
+    expect(getProjectAnyState(db, projectId)).toBeUndefined();
+    expect(listDeletedProjects(db)).toHaveLength(0);
+    expect(listProjectRevisions(db, projectId)).toHaveLength(0);
+    expect(db.select().from(outlineNodes).where(eq(outlineNodes.projectId, projectId)).all()).toHaveLength(0);
+    expect(db.select().from(bibleEntities).where(eq(bibleEntities.projectId, projectId)).all()).toHaveLength(0);
+  });
+
+  it('彻底删除前仍会留一份备份，内容完整', () => {
+    deleteProject(db, projectId, { expectedTitle: '末世守书人', backupDir: backups });
+    const result = purgeProject(db, projectId, {
+      expectedTitle: '末世守书人',
+      backupDir: backups,
+      now: new Date(2026, 11, 5, 9, 0, 0),
+    });
+
+    expect(result.backupPath).toBeTruthy();
+    expect(result.backupPath).toContain('20261205-090000');
+    const content = readFileSync(result.backupPath!, 'utf8');
+    expect(content).toContain('雨水砸在青石板上。');
+  });
+
+  it('备份失败就不删', () => {
+    deleteProject(db, projectId, { expectedTitle: '末世守书人', backupDir: backups });
+    const result = purgeProject(db, projectId, {
+      expectedTitle: '末世守书人',
+      backupDir: join(backups, 'nested', '\u0000bad'),
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain('备份失败');
+    expect(getProjectAnyState(db, projectId)).toBeTruthy();
+  });
+
+  it('彻底删除后检索索引也清干净了', () => {
+    storeChunks(db, projectId, 'chapter', 'c1', [
+      {
+        refType: 'chapter',
+        refId: 'c1',
+        chunkIndex: 0,
+        text: '雨水砸在青石板上的段落',
+        vector: Float32Array.from({ length: 8 }, () => 1),
+        model: 'fake',
+      },
+    ]);
+    expect(searchKeyword(db, projectId, '雨水砸在青石板').length).toBeGreaterThan(0);
+
+    deleteProject(db, projectId, { expectedTitle: '末世守书人', backupDir: backups });
+    purgeProject(db, projectId, { expectedTitle: '末世守书人', backupDir: backups });
+
+    expect(searchKeyword(db, projectId, '雨水砸在青石板')).toHaveLength(0);
   });
 });

@@ -22,6 +22,11 @@ export function getProject(db: AppDb, id: string): Project | undefined {
     .get();
 }
 
+/** 连回收站里的也算：备份、彻底删除这类操作需要碰已删除的项目 */
+export function getProjectAnyState(db: AppDb, id: string): Project | undefined {
+  return db.select().from(projects).where(eq(projects.id, id)).get();
+}
+
 export function createProject(db: AppDb, input: CreateProjectInput): Project {
   return db.insert(projects).values(input).returning().get();
 }

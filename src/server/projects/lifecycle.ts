@@ -1,15 +1,27 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { AppDb } from '@/server/db/client';
-import { revisions, bibleEntities } from '@/server/db/schema';
+import {
+  bibleEntities,
+  embeddings,
+  foreshadows,
+  outlineNodes,
+  projects,
+  reviewFindings,
+  revisions,
+  runTraces,
+  stateLedgers,
+} from '@/server/db/schema';
 import {
   getProject,
+  getProjectAnyState,
   listDeletedProjects,
   restoreProjectRow,
   softDeleteProject,
 } from '@/server/db/repositories/projects';
 import { listOutlineNodes } from '@/server/db/repositories/outline';
+import { removeChunks } from '@/server/retrieval/fts';
 import { buildExportInput } from '@/server/export/assemble';
 import { safeFileName, toMarkdown } from '@/server/export/markdown';
 import { countWords } from '@/lib/manuscript';
@@ -71,9 +83,9 @@ function stamp(date: Date): string {
 export function writeProjectBackup(
   db: AppDb,
   projectId: string,
-  options: { dir?: string; now?: Date } = {},
+  options: { dir?: string; now?: Date; includeDeleted?: boolean } = {},
 ): BackupResult {
-  const input = buildExportInput(db, projectId);
+  const input = buildExportInput(db, projectId, { includeDeleted: options.includeDeleted });
   if (!input) throw new Error('项目不存在，无法备份');
 
   const markdown = toMarkdown(input);
@@ -168,4 +180,80 @@ export function restoreProject(db: AppDb, projectId: string): RestoreProjectResu
   logger.info('project.restored', { projectId, title: row.title });
 
   return { ok: true, message: `已恢复《${row.title}》` };
+}
+
+export interface PurgeProjectResult {
+  ok: boolean;
+  message: string;
+  backupPath?: string;
+}
+
+/**
+ * 彻底删除：物理清掉这个项目的所有行，不可恢复。
+ *
+ * 顺序讲究：先删引用别人的（伏笔、意见、账本），再按 beat → chapter → arc → premise
+ * 自下而上删大纲节点，最后删圣经与项目本身。全部在一个事务里，中途失败就整体回滚。
+ * 删除前仍会导出一份备份——这是最后的逃生口（`DAT-07`）。
+ */
+export function purgeProject(
+  db: AppDb,
+  projectId: string,
+  options: { expectedTitle: string; backupDir?: string; now?: Date },
+): PurgeProjectResult {
+  const row = getProjectAnyState(db, projectId);
+  if (!row) return { ok: false, message: '项目不存在' };
+  if (!row.deletedAt) return { ok: false, message: '项目还在使用中，先删除再来彻底删除' };
+  if (options.expectedTitle.trim() !== row.title) {
+    return { ok: false, message: '书名不一致，已取消彻底删除' };
+  }
+
+  let backup: BackupResult;
+  try {
+    backup = writeProjectBackup(db, projectId, {
+      dir: options.backupDir,
+      now: options.now,
+      includeDeleted: true,
+    });
+  } catch (error) {
+    logError('project.purge.backup-failed', error, { projectId, title: row.title });
+    return {
+      ok: false,
+      message: `备份失败，已取消彻底删除：${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
+
+  const impact = projectImpact(db, projectId);
+
+  db.transaction((tx) => {
+    for (const table of [revisions, runTraces, embeddings, reviewFindings, stateLedgers, foreshadows]) {
+      tx.delete(table).where(eq(table.projectId, projectId)).run();
+    }
+
+    // 大纲节点有自引用外键，必须从叶子往根删
+    for (const level of ['beat', 'chapter', 'arc', 'premise'] as const) {
+      tx.delete(outlineNodes)
+        .where(and(eq(outlineNodes.projectId, projectId), eq(outlineNodes.level, level)))
+        .run();
+    }
+
+    tx.delete(bibleEntities).where(eq(bibleEntities.projectId, projectId)).run();
+    tx.delete(projects).where(eq(projects.id, projectId)).run();
+  });
+
+  // FTS 是虚拟表，事务外单独清
+  removeChunks(db, projectId);
+
+  logger.info('project.purged', {
+    projectId,
+    title: row.title,
+    chapters: impact.chapters,
+    words: impact.words,
+    backupPath: backup.path,
+  });
+
+  return {
+    ok: true,
+    message: `已彻底删除《${row.title}》，备份留在 ${backup.path}`,
+    backupPath: backup.path,
+  };
 }
